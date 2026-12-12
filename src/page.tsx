@@ -1,3 +1,5 @@
+import { Sales } from "./Sales";
+import { classify, levels, type Reading } from "./lib/evidence";
 import { catalog } from "./publicData";
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import {
@@ -43,6 +45,7 @@ type Data = {
   projects: Project[];
   reports: Report[];
   cuts?: Cut[];
+  market?: Reading[];
   logs: Sync[];
   offline?: boolean;
   canEdit?: boolean;
@@ -61,6 +64,7 @@ const empty = {
   maxArea: "",
   year: "",
   availability: "",
+  evidence: "",
   pending: "",
 };
 type Filters = typeof empty;
@@ -136,6 +140,10 @@ function download(items: Project[], reports: Report[], filters: Filters) {
       "Precio Trivo desde USD",
       "Referencia de Trivo",
       "Consulta manual del precio del promotor",
+      "Nivel",
+      "Evidencia comercial",
+      "Conflicto",
+      "Próximo paso",
       "Anuncio del promotor",
       "Vendido según promotor (sin fecha de corte)",
       "Registros VIS/VIP vinculados",
@@ -188,6 +196,10 @@ function download(items: Project[], reports: Report[], filters: Filters) {
         p.referencePrice,
         p.referenceUrl,
         p.feed === "ryp" ? "2026-12-12" : "",
+        p.evidence?.level,
+        p.evidence?.signal,
+        p.evidence?.conflict,
+        p.evidence?.next,
         p.commercial,
         p.sold,
         p.registrations?.join(" | "),
@@ -301,7 +313,6 @@ export default function Page() {
   const [overlap, group] = useState<Project[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const timer = useRef(0),
-
     loadId = useRef(0);
   const notify = useCallback((s: string) => {
     say(s);
@@ -311,7 +322,7 @@ export default function Page() {
   const load = useCallback(async () => {
     const id = ++loadId.current;
     try {
-      const payload = await catalog() as Data;
+      const payload = (await catalog()) as Data;
       if (id === loadId.current) setData(payload);
       return payload;
     } catch {
@@ -321,16 +332,18 @@ export default function Page() {
     }
   }, [notify]);
   useEffect(() => {
-    try { bookmark(JSON.parse(localStorage.getItem("atlas-quito:saved") || "[]")); } catch {}
+    try {
+      bookmark(JSON.parse(localStorage.getItem("atlas-quito:saved") || "[]"));
+    } catch {}
     void load();
-  },[load]);
+  }, [load]);
   const projects = useMemo(() => {
     const byId = new globalThis.Map<string, Report[]>();
     for (const o of data.reports) {
       if (!byId.has(o.project)) byId.set(o.project, []);
       byId.get(o.project)!.push(o);
     }
-    return data.projects.map((p) => {
+    return classify(data.projects, data.cuts, data.market).map((p) => {
       const reports = byId.get(p.id);
       if (!reports) return p;
       const update = reports.find(
@@ -359,9 +372,12 @@ export default function Page() {
   );
   const filtered = useMemo(() => {
     const words = fold(f.q).split(" ").filter(Boolean);
-    const matches = projects.filter((p) => {
+    const matches = (
+      f.evidence && !f.feed && !savedOnly ? grouped(projects) : projects
+    ).filter((p) => {
       if (
         (savedOnly && !saved.includes(p.id)) ||
+        (f.evidence && p.evidence?.level !== Number(f.evidence)) ||
         (f.stage && p.stage !== f.stage) ||
         (f.zone && p.zone !== f.zone) ||
         (f.feed === "privadas"
@@ -437,8 +453,11 @@ export default function Page() {
   // Keep a direct link to the dashboard without disturbing the other views.
   useEffect(() => {
     const followLink = () => {
-      if (window.location.hash === "#absorcion") {
-        changeTab("Absorción");
+      if (
+        window.location.hash === "#absorcion" ||
+        window.location.hash === "#ventas"
+      ) {
+        changeTab(window.location.hash === "#ventas" ? "Ventas" : "Absorción");
         focusProject("");
         choose("");
         modal("");
@@ -450,11 +469,18 @@ export default function Page() {
   }, []);
   function setTab(s: string) {
     const loc = window.location;
-    if (s === "Absorción" || loc.hash === "#absorcion") {
+    if (
+      s === "Ventas" ||
+      loc.hash === "#ventas" ||
+      s === "Absorción" ||
+      loc.hash === "#absorcion"
+    ) {
       window.history.replaceState(
         window.history.state,
         "",
-        loc.pathname + loc.search + (s === "Absorción" ? "#absorcion" : ""),
+        loc.pathname +
+          loc.search +
+          (s === "Absorción" ? "#absorcion" : s === "Ventas" ? "#ventas" : ""),
       );
     }
     changeTab(s);
@@ -505,7 +531,7 @@ export default function Page() {
     modal("Proyectos en esta ubicación");
   }
   const [track, focusProject] = useState("");
-  const nav = ["Explorar", "Inventario", "Absorción", "Fuentes"];
+  const nav = ["Explorar", "Inventario", "Ventas", "Absorción", "Fuentes"];
   const activeFilters = Object.values(f).filter(Boolean).length;
   const extra = Object.keys(f).filter(
     (k) =>
@@ -680,7 +706,7 @@ export default function Page() {
         </button>
         <nav>
           {nav.map((name, i) => {
-            const Icon = [Map, Table2, TrendingUp, Database][i];
+            const Icon = [Map, Table2, Building2, TrendingUp, Database][i];
             return (
               <button
                 key={name}
@@ -698,15 +724,35 @@ export default function Page() {
           })}
         </nav>
         <div className="tools">
-          <a className="sessionLink" href="https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/signin-with-chatgpt?return_to=%2F" target="_blank" rel="noopener noreferrer" title="Acceso de edición para el propietario"><LockKeyhole />Administrar</a>
+          <a
+            className="sessionLink"
+            href="https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/signin-with-chatgpt?return_to=%2F"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Acceso de edición para el propietario"
+          >
+            <LockKeyhole />
+            Administrar
+          </a>
         </div>
       </header>
       {data.offline && (
         <div className="offline">
-          Se muestra la copia pública del 12 de diciembre de 2026. La actualización está temporalmente fuera de línea.
+          Se muestra la copia pública del 12 de diciembre de 2026. La
+          actualización está temporalmente fuera de línea.
         </div>
       )}
-      {tab === "Absorción" ? (
+      {tab === "Ventas" ? (
+        <Sales
+          projects={projects}
+          open={(p) => {
+            reset();
+            pick(p);
+            view("Lista");
+          }}
+          loading={loading}
+        />
+      ) : tab === "Absorción" ? (
         <Absorption
           key={track}
           projects={projects}
@@ -882,7 +928,7 @@ export default function Page() {
                         Fecha de ficha <ArrowUpDown />
                       </button>
                     </th>
-                    <th>Vendido según promotor</th>
+                    <th>Evidencia de ventas</th>
                     <th>Fuente</th>
                   </tr>
                 </thead>
@@ -915,7 +961,10 @@ export default function Page() {
                         )}
                       </td>
                       <td>{showDate(p.asOf)}</td>
-                      <td>{p.sold || "—"}</td>
+                      <td>
+                        N{p.evidence?.level} · {p.evidence?.signal}
+                        <small>{p.evidence?.conflict}</small>
+                      </td>
                       <td>{labels[p.feed]}</td>
                     </tr>
                   ))}
@@ -1057,6 +1106,20 @@ export default function Page() {
                 Los precios de portada corresponden al proyecto completo.
                 Confirma el valor de la tipología seleccionada con el promotor.
               </small>
+              <label>
+                Evidencia de ventas
+                <select
+                  value={draft.evidence}
+                  onChange={(e) => edit({ ...draft, evidence: e.target.value })}
+                >
+                  {levels.map((s, i) => (
+                    <option key={i} value={i || ""}>
+                      {i ? "N" + i + " · " : ""}
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label>
                 Disponibilidad declarada VIS / VIP
                 <select

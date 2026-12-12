@@ -19,6 +19,7 @@ export interface Model {
   units?: number | null;
 }
 export interface Project {
+  evidence?: import("./evidence").Evidence;
   id: string;
   feed: Feed;
   name: string;

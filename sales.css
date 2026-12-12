@@ -1,0 +1,248 @@
+.sales {
+  background: var(--pale);
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  line-height: 1.45;
+  font-size: 0.9rem;
+}
+.ev-wrap {
+  max-width: 1250px;
+  padding: 26px 30px 80px;
+  margin: auto;
+}
+.ev-top,
+.ev-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ev-top h1 {
+  font-size: 1.65rem;
+}
+.sales p,
+.sales small,
+.ev-block small {
+  color: var(--text);
+}
+.sales small,
+.ev-block small {
+  display: block;
+  margin: 3px 0;
+  font-size: 0.8rem;
+}
+.ev-top button,
+.ev-more {
+  padding: 11px 16px;
+  background: var(--green);
+  color: white;
+  border-radius: 9px;
+}
+.ev-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 20px 0 14px;
+}
+.ev-cards button,
+.sales article,
+.ev-plan,
+.ev-detail {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: left;
+}
+.ev-cards button {
+  display: block;
+  position: relative;
+}
+.ev-cards button[aria-pressed="true"],
+.ev-cards button:hover {
+  background: var(--light);
+  border-color: var(--green);
+}
+.ev-cards strong {
+  display: block;
+  font-size: 1.65rem;
+  color: var(--green);
+}
+.ev-cards span {
+  position: absolute;
+  right: 13px;
+  top: 16px;
+  color: var(--text);
+  font-size: 0.77rem;
+}
+.ev-insight {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #e0f1ed;
+}
+.sales article button,
+.ev-insight button,
+.ev-plan button,
+.ev-filters button,
+.sales a,
+.ev-block summary {
+  color: var(--green);
+  font-weight: 700;
+  text-align: left;
+}
+.ev-plan {
+  padding: 12px 16px;
+  margin: 10px 0;
+}
+.ev-plan summary {
+  font-weight: 700;
+}
+.ev-plan li {
+  margin: 6px;
+}
+.ev-filters {
+  margin: 20px 0 12px;
+}
+.ev-filters input[type="search"],
+.ev-filters select {
+  border: 1px solid #cdd9d9;
+  background: white;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: var(--ink);
+  max-width: 100%;
+}
+.ev-filters input[type="search"] {
+  flex: 1;
+  min-width: 210px;
+}
+.ev-filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.ev-filters input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+}
+.sales article {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1.35fr;
+  gap: 24px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.sales article button {
+  font-size: 1rem;
+  gap: 4px;
+}
+.sales article svg {
+  flex-shrink: 0;
+  width: 16px;
+}
+.sales article a {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.8rem;
+}
+.ev-tag {
+  border-radius: 6px;
+  display: inline-block;
+  background: var(--light);
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.76rem;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+}
+.lv2 {
+  background: #e6efff;
+  color: #23578e;
+}
+.lv3 {
+  background: #faefd5;
+  color: #774a09;
+}
+.lv4 {
+  background: #eef1f4;
+  color: #475869;
+}
+.ev-block strong,
+.ev-block b {
+  display: block;
+}
+.ev-block b {
+  color: #a04017;
+  margin-top: 6px;
+}
+.ev-detail {
+  margin: 14px 0;
+  background: var(--pale);
+  font-size: 0.88rem;
+}
+.ev-detail .ev-block {
+  margin-bottom: 12px;
+}
+@media (max-width: 1080px) {
+  nav button svg {
+    display: none;
+  }
+  nav {
+    gap: 12px;
+  }
+  .ev-wrap {
+    padding: 18px;
+  }
+}
+@media (max-width: 760px) {
+  nav {
+    gap: 0;
+  }
+  nav button {
+    font-size: clamp(10px, 3.2vw, 14px);
+    padding: 0;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .ev-wrap {
+    padding: 14px 12px 60px;
+  }
+  .ev-cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .ev-cards button {
+    padding: 10px;
+  }
+  .ev-cards strong {
+    font-size: 1.35rem;
+  }
+  .ev-cards span {
+    top: 10px;
+    right: 8px;
+  }
+  .ev-cards small {
+    font-size: 0.74rem;
+  }
+  .sales article {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ev-filters select,
+  .ev-filters input[type="search"] {
+    width: 100%;
+    font-size: 16px;
+  }
+  .ev-top h1 {
+    font-size: 1.35rem;
+  }
+  .ev-top button {
+    padding: 8px 12px;
+  }
+}

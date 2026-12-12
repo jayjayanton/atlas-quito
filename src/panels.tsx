@@ -1,3 +1,4 @@
+import { Signal } from "./Sales";
 import { historyFor } from "./publicData";
 import { useState, useRef, useEffect } from "react";
 import type { ReactNode } from "react";
@@ -200,6 +201,13 @@ export function Details({
         <Chip stage={p.stage} />
         <h2>{p.name}</h2>
         <p>{p.developer}</p>
+        {p.evidence && (
+          <div className="ev-detail">
+            <Signal e={p.evidence} />
+            <b>Próximo paso</b>
+            <p>{p.evidence.next}</p>
+          </div>
+        )}
         {(p.commercial || p.projectPrice || p.sold) && (
           <section className="marketInfo">
             {p.projectPrice && (
