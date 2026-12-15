@@ -48,6 +48,7 @@ type Data = {
   market?: Reading[];
   logs: Sync[];
   offline?: boolean;
+  preview?: boolean;
   canEdit?: boolean;
 };
 const empty = {
@@ -294,7 +295,7 @@ export default function Page() {
   const [data, setData] = useState<Data>(blank);
   const canEdit = false;
   const [loading, setLoading] = useState(true),
-    syncing = false,
+    syncing = loading || data.preview,
     [toast, say] = useState("");
   const [tab, changeTab] = useState("Explorar"),
     [dialog, modal] = useState(""),
@@ -321,14 +322,19 @@ export default function Page() {
   }, []);
   const load = useCallback(async () => {
     const id = ++loadId.current;
+    setLoading(true);
     try {
-      const payload = (await catalog()) as Data;
+      const payload = (await catalog(snapshot => {
+        if (id !== loadId.current) return;
+        setData({ ...(snapshot as Data), preview: true });
+        setLoading(false);
+      })) as Data;
       if (id === loadId.current) setData(payload);
       return payload;
     } catch {
       notify("No se pudo consultar la base. Vuelve a intentarlo.");
     } finally {
-      setLoading(false);
+      if (id === loadId.current) setLoading(false);
     }
   }, [notify]);
   useEffect(() => {
@@ -580,7 +586,7 @@ export default function Page() {
         <Search />
         <input
           aria-label="Buscar"
-          placeholder="Buscar proyecto, sector o promotor"
+          placeholder="Buscar proyecto, sector o promotor" enterKeyHint="search"
           value={f.q}
           onChange={(e) => change("q", e.target.value)}
         />
@@ -595,7 +601,7 @@ export default function Page() {
         <span>
           {f.feed === "privadas"
             ? "Portafolios privados"
-            : labels[f.feed as keyof typeof labels] || "Constructoras"}
+            : labels[f.feed as keyof typeof labels] || "Fuente"}
         </span>
         <ChevronDown />
         <select
@@ -701,15 +707,16 @@ export default function Page() {
             view("Mapa");
           }}
         >
-          <img alt="" src="./favicon.svg" />
+          <img alt="" src="./favicon.svg?v=2" />
           Atlas <span>Quito</span>
         </button>
-        <nav>
+        <nav aria-label="Vistas del atlas">
           {nav.map((name, i) => {
             const Icon = [Map, Table2, Building2, TrendingUp, Database][i];
             return (
               <button
                 key={name}
+                aria-current={tab === name ? "page" : undefined}
                 className={tab === name ? "current" : ""}
                 onClick={() => {
                   focusProject("");
@@ -737,9 +744,8 @@ export default function Page() {
         </div>
       </header>
       {data.offline && (
-        <div className="offline">
-          Se muestra la copia pública del 12 de diciembre de 2026. La
-          actualización está temporalmente fuera de línea.
+        <div className="offline" role="status">
+          Copia del 12 dic 2026 · {data.preview ? "Actualizando…" : "Sin conexión al catálogo"}
         </div>
       )}
       {tab === "Ventas" ? (
@@ -802,7 +808,7 @@ export default function Page() {
                 <div className="paneHead">
                   <h1>
                     {savedOnly ? "Guardados" : "Proyectos"}
-                    <span>{count(items.length)}</span>
+                    <span aria-live="polite">{loading ? "…" : count(items.length)}</span>
                   </h1>
                   <label className="order">
                     <ArrowUpDown />
@@ -866,7 +872,7 @@ export default function Page() {
               ) : (
                 <>
                   <List />
-                  Ver lista · {count(items.length)}
+                  {loading ? "Cargando proyectos…" : "Ver lista · " + count(items.length)}
                 </>
               )}
             </button>
@@ -877,7 +883,7 @@ export default function Page() {
         <section className="sheet">
           <div className="paneHead">
             <h1>
-              Inventario<span>{count(items.length)}</span>
+              Inventario<span aria-live="polite">{loading ? "…" : count(items.length)}</span>
             </h1>
             <small>
               {f.feed === "privadas"

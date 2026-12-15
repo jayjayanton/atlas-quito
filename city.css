@@ -1,0 +1,143 @@
+/* The city directory shares its ink and amber mark across all five views. */
+@font-face {
+  font-family: Bricolage;
+  src: url("./lib/bricolage-grotesque-latin-wght-normal.woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --ink: #27213c;
+  --green: #573d83;
+  --light: #eee9f6;
+  --text: #615c6a;
+  --line: #e1dee6;
+  --pale: #f8f7fb;
+  --sun: #ffbf6a;
+}
+main > header {
+  background: var(--ink);
+  color: white;
+  border: 0;
+  height: 68px;
+}
+main > header button:not(:disabled):hover,
+main > header .current, .brand span { color: var(--sun); }
+main > header .current { border-color: var(--sun); }
+.brand, .paneHead h1, .cardData > strong, .details h2, .sales h1, .aq-wrap h1 {
+  font-family: Bricolage, DM, sans-serif;
+}
+.brand {font-size:1.66rem;letter-spacing:-.055em;font-weight:760;gap:4px}
+.brand span {font-weight:540}
+.brand img {width:42px;height:42px}
+nav button, .tools .sessionLink {color:#e0dce9}
+nav button i {background:var(--sun)}
+main > header :focus-visible {outline-color:var(--sun)}
+.filters {min-height:67px;box-shadow:none}
+.filters :is(.selectBox,.search,.moreFilter,.savedFilter),.floating,.mapstyle button,.primary,.outline {
+  border-radius:5px;
+}
+.filters .search {background:var(--pale);border-color:#d5d1de}
+.filters .search input::placeholder,.filters .search > svg {color:#665f75}
+.filters :is(.selectBox,.moreFilter,.savedFilter) {border-color:#d8d4df}
+.filters .has,.savedFilter.saved, .mapstyle button.on, .bookmark.saved {
+  background:var(--light);
+  color:var(--green);
+  border-color:#b6a8d0;
+}
+.paneHead {min-height:59px;border-bottom:1px solid var(--line)}
+.paneHead h1 {font-size:1.36rem;font-weight:650;letter-spacing:-.035em}
+.paneHead h1 span {
+  background:transparent;
+  padding:0;
+  font:560 .98rem DM, sans-serif;
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+.order {color:var(--text)}
+.card {margin:0 20px}
+.card .showCard, .card:first-child .showCard {padding:15px 0}
+.card .bookmark, .card:first-child .bookmark {top:12px;right:-4px}
+.card .bookmark {color:#6c667b}
+.card .bookmark.saved {color:var(--green)}
+.thumb {width:clamp(112px,9.6vw,142px);height:120px;border-radius:3px}
+.cardData > strong {font-size:1.23rem;letter-spacing:-.025em;font-weight:680;max-width:calc(100% - 36px)}
+.developer {margin-top:1px;max-width:calc(100% - 30px)}
+.bottomline {flex-wrap:wrap;gap:6px;font-variant-numeric:tabular-nums}
+.bottomline .chip {border-radius:3px}
+.scroll .card:hover {border-bottom-color:var(--green)}
+.offline {background:#fff2d9;color:#714200;font-size:.8rem;padding:5px 8px}
+.geo .group {
+  background:#382959;
+  color:white;
+  font-variant-numeric:tabular-nums;
+  border:2px solid white;
+  box-shadow:0 1px 4px #241f3c55,0 0 0 4px #3b2a621c;
+}
+.geo .group:hover,.geo .group.highlight {
+  color:var(--ink);
+  background:var(--sun);
+  box-shadow:0 0 0 5px #fda22c70;
+}
+.geo .mark:focus-visible {outline:3px solid #30214e;outline-offset:3px}
+.mapArea .legend {border-radius:4px}
+.mobileView {background:var(--ink);border-radius:7px;box-shadow:0 3px 10px #27213c40}
+.primary:not(:disabled):hover {background:#3f2d60}
+@media(max-width:1200px){
+  main > header {gap:24px;padding-inline:18px}
+  nav {gap:18px}
+  .thumb {width:104px}
+  .card {margin-inline:16px}
+  .paneHead h1 {font-size:1.2rem}
+}
+@media(max-width:980px) and (min-width:761px){
+  main > header {gap:15px;padding-inline:12px}
+  nav {gap:13px}
+  .brand {font-size:1.32rem}
+  .brand img {width:34px;height:34px}
+  .tools .sessionLink {font-size:.8rem}
+}
+@media(max-width:760px){
+  main > header {height:97px;gap:0;padding:6px 15px 0}
+  .brand {font-size:1.48rem}
+  .brand img {width:36px;height:36px}
+  nav {gap:0;height:46px}
+  nav button {font-size:clamp(.7rem,3.35vw,.9rem)}
+  .filters {min-height:60px}
+  .filters .search {flex:1 1 auto;min-width:0}
+  .filters :is(.search,.companyBox,.moreFilter,.savedFilter) {height:40px}
+  .filters .search:focus-within {width:auto}
+  .filters .companyBox {width:94px;justify-content:space-between}
+  .filters .search:has(input:placeholder-shown:not(:focus))::after {display:block;left:33px}
+  .thumb {width:28%;height:110px}
+  .paneHead {min-height:54px;padding-inline:16px}
+  .cardData > strong {font-size:1.13rem}
+  .card .showCard {gap:12px}
+}
+@media(max-width:640px){
+  .filters .companyBox {width:78px}
+  .filters .search {min-width:0;margin-right:0}
+}
+@media(max-width:420px){
+  .filters .search:focus-within {inset:10px 15px}
+  .filters .search:focus-within input::placeholder {color:var(--text)}
+  .filters .search input:not(:focus)::placeholder {color:transparent}
+  main:has(.sheet) .filters .companyBox {display:none}
+}
+@media(max-width:370px){
+  main > header {padding-inline:10px}
+  .filters {padding-inline:10px}
+  .filters .companyBox {display:none}
+  .filters .moreFilter span {display:none}
+  .order {font-size:.73rem;gap:3px}
+  .paneHead h1 {font-size:1.08rem;gap:5px}
+  .card {margin-inline:12px}
+}
+.inventory:not(.zones) :is(td,th):nth-child(-n+3) {
+  min-width:130px;
+  overflow-wrap:break-word;
+}
+.inventory tr:hover {background:var(--pale)}
+@media(max-width:640px){
+  .filters .search input::placeholder {color:transparent}
+  .filters .search:has(input:placeholder-shown:not(:focus))::after {color:var(--text)}
+}

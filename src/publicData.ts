@@ -9,13 +9,29 @@ async function get(url: string, timeout: number) {
     return await response.json();
   } finally {clearTimeout(timer);}
 }
-export async function catalog() {
+// Give slow connections a dated preview without losing a later live response.
+export async function catalog(preview: (snapshot: object) => void) {
+  let complete = false;
+  let fallback: Promise<any> | undefined;
+  function snapshot() {
+    return (fallback ??= get("./inventory.json", 15000).then(data => ({
+      ...data, offline: true,
+    })));
+  }
+  const timer = setTimeout(() => {
+    snapshot().then(data => {
+      if (!complete) preview(data);
+    }).catch(() => {}); // A failed preview should not prevent a live update.
+  }, 1200);
   try {
     const live = await get(url, 7000);
     if (live.canEdit !== false || !live.projects?.length || live.reports?.length) throw Error("Catálogo no disponible");
     return live;
   } catch {
-    return {...await get("./inventory.json",15000),offline:true};
+    return snapshot();
+  } finally {
+    complete = true;
+    clearTimeout(timer);
   }
 }
 export async function historyFor(p:Project) {
