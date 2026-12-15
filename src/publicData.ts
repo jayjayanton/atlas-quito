@@ -24,7 +24,7 @@ export async function catalog(preview: (snapshot: object) => void) {
     }).catch(() => {}); // A failed preview should not prevent a live update.
   }, 1200);
   try {
-    const live = await get(url, 7000);
+    const live = await get(url, 20000);
     if (live.canEdit !== false || !live.projects?.length || live.reports?.length) throw Error("Catálogo no disponible");
     return live;
   } catch {
