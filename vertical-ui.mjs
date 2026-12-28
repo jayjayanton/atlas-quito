@@ -37,6 +37,9 @@ function refreshEligible(initial=false){
  eligible=invalidGeo?[]:radius>0?selectComparables(base,{lat,lon},radius,{stage,source:'portfolio'}):base.filter(p=>stage==='all'||stageGroup(p.stage)===stage);
  eligible.sort((a,b)=>a.name.localeCompare(b.name,'es'));
  $('vRadius').setCustomValidity(invalidGeo?'Introduce coordenadas válidas para usar un radio.':'');
+ $('geoSummary').textContent='Ubicación y radio · '+(radius>0?(radius<1000?fmt(radius,0)+' m':fmt(radius/1000,1)+' km'):'todo el catálogo');
+ if(invalidGeo){$('geoControls').open=true;msg('geoFilterStatus','Introduce latitud y longitud válidas o selecciona Todo el catálogo.',true)}
+ else msg('geoFilterStatus',radius>0?'Radio aplicado alrededor de las coordenadas ingresadas.':'Sin restricción geográfica.');
  projectsOptions('vProject',true,initial&&query.get('project')?query.get('project'):undefined);
  const docsIds=new Set(docs.units.map(u=>u.project)),preferred=eligible.find(p=>p.id===(query.get('project')||'uribe:aquarela'))||eligible.find(p=>docsIds.has(p.id))||eligible[0];
  projectsOptions('sProject',false,initial?preferred?.id:undefined);
@@ -179,6 +182,20 @@ $('cutsCsv').onclick=()=>csv('Atlas-Quito-Cortes-Nivel.csv',['proyecto_id','bloq
 $('unitDownload').onclick=()=>adExport(unitRows,'Atlas-Quito-Arquitectura-Observaciones.csv');
 $('floorDownload').onclick=()=>csv('Atlas-Quito-Arquitectura-Niveles.csv',['proyecto_id','bloque','nivel','dormitorios_filtro','muestras','area_anunciada_parcial_m2','area_cubierta_mediana_proxy_m2','numero_proxies','exterior_mediana_m2','precio_mediano_m2_anunciado','precio_mediano_m2_construccion','precio_anunciado_n','precio_construccion_n','ventas_pct_corte','velocidad_30_dias_corte','absorcion_pct_oferta_original_30_dias','fecha_corte','fecha_anterior','fuente_corte','conflicto','fuentes_anuncios','fecha_consulta'],floors.flatMap(f=>{const rate=actualRates(f);return(rate.length?rate:[null]).map(r=>[f.project,f.block,f.floor,$('vBeds').value,f.n,f.areaCount?f.areaSum:null,f.coveredMedian,f.proxyCount,f.outdoorMedian,f.priceTotalMedian,f.priceCoveredMedian,f.priceTotalCount,f.priceCoveredCount,r?.soldPct,r?.velocity,r?.monthlyPct,r?.latest.date,r?.previous?.date,r?.source,r?.conflict,[...new Set(f.units.map(u=>u.source))].join(' | '),docs.retrieved])}));
 $('scenarioDownload').onclick=()=>csv('Atlas-Quito-Arquitectura-Escenario.csv',['tipo_evidencia','proyecto_referencia_id','bloque','dormitorios','nivel','n_muestras_nivel','n_muestras_bloque','unidades_supuesto','base_unidades','cota_pb_vs_calle_supuesto_m','cota_terreno_vs_calle_supuesto_m','punto_terreno','altura_entrepiso_supuesto_m','nivel_vs_calle_estimado_m','nivel_vs_terreno_estimado_m','area_cubierta_unidad_est_m2','base_area_cubierta','area_exterior_unidad_est_m2','base_exterior','supuesto_definicion_area','area_m2_usada_precio_unidad','area_vendible_cubierta_nivel_est_m2','area_exterior_nivel_est_m2','area_total_nivel_est_m2','precio_m2_anunciado_base','base_precio','crecimiento_anual_supuesto_pct','horizonte_meses','precio_m2_futuro_escenario','precio_unidad_base_escenario','precio_unidad_futuro_escenario','absorcion_pct_30d_supuesto','unidades_30d_supuesto','metodo_tasa','base_tasa_nivel','fuente_corte_nivel','fecha_corte_nivel','ventas_pct_proyecto_fuente','fecha_pct_proyecto','fuente_pct_proyecto','meses_supuesto','fuentes_anuncios','fecha_consulta'],scenario.map(e=>{const m=scenarioMeta,c=m.projectCut;return['escenario_no_etiqueta',m.project,m.block,m.beds,e.floor,e.sampleCount,e.cohortCount,e.unitsPerLevel,e.unitBasis,m.groundOffset,m.terrainOffset,m.point,m.levelHeight,e.streetRelative,e.terrainRelative,e.coveredPerUnit,e.coveredBasis,e.outdoorPerUnit,e.outdoorBasis,m.areaAssumption,e.billableArea,e.coveredLevel,e.outdoorLevel,e.totalLevel,e.priceM2,e.priceBasis,m.growthPct,m.horizon,e.futurePriceM2,e.unitAsk,e.futureUnitAsk,e.monthlyPct,e.units30,m.rateMode,e.rateBasis,e.priorSource,e.priorDate,c?.sold,c?.observed,c?.source,m.elapsedMonths,e.sources,m.sourceDate]}));
+function resetMarketScope(){
+ $('vLat').value='';$('vLon').value='';$('vRadius').value='0';$('vStage').value='all';$('vBeds').value='all';
+ floorFilter='all';refreshEligible();$('vProject').value='all';chooseBlocks('vBlock','all',true,'all');renderObservations();renderScenario();
+ $('geoControls').open=false;
+}
+$('resetMarketFilters').onclick=()=>{resetMarketScope();msg('guideExampleStatus','');$('vProject').focus()};
+$('loadGuideExample').onclick=()=>{
+ resetMarketScope();
+ const p='uribe:aquarela',block='Violette';
+ if(!eligible.some(x=>x.id===p)||!docs.units.some(u=>u.project===p&&u.block===block&&u.beds===2)){msg('guideExampleStatus','El ejemplo no está disponible en el catálogo cargado.',true);return}
+ $('vProject').value=p;chooseBlocks('vBlock',p,true,block);$('vBeds').value='2';floorFilter='all';renderObservations();renderScenario();
+ msg('guideExampleStatus','Ejemplo cargado: '+fmt(unitRows.length,0)+' anuncios de Aquarela, bloque Violette, 2 dormitorios. No se crearon cortes de ventas.');
+ $('comparar').scrollIntoView({block:'start'});$('vProject').focus({preventScroll:true});
+};
 for(const id of ['vLat','vLon','vRadius','vStage'])$(id).addEventListener('change',()=>refreshEligible());
 $('vProject').onchange=()=>{chooseBlocks('vBlock',$('vProject').value,true);renderObservations()};
 $('vFloor').onchange=()=>{floorFilter=$('vFloor').value;renderObservations()};
@@ -191,11 +208,12 @@ $('printVertical').onclick=()=>print();
  if(["Frente","Centro","Fondo","Otro punto"].includes(query.get("point"))) $("sPoint").value=query.get("point");
  if(query.has('radius')&&['0','500','1000','2000','3000','5000','10000'].includes(query.get('radius')))$('vRadius').value=query.get('radius');
  if(['all','1','2','3','4'].includes(query.get('beds')))$('vBeds').value=query.get('beds');
+ if(Number($('vRadius').value)>0||query.has('lat')||query.has('lon'))$('geoControls').open=true;
  const [live,local,ref]=await Promise.allSettled([read('https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/api/catalog',6000),read('./inventory.json'),read('./benchmark-data.json?v=2026-12-28-crossref')]);
  const good=x=>x?.canEdit===false&&Array.isArray(x.projects)&&x.projects.length&&!x.reports?.length;
  if(live.status==='fulfilled'&&good(live.value)){catalog=live.value;msg('catalogState','Catálogo público en línea · fechas individuales según fuente.')}
  else if(local.status==='fulfilled'&&good(local.value)){catalog=local.value;msg('catalogState','Copia pública 12/12/2026 · no inventario en tiempo real.')}
  else{msg('catalogState','No se pudo cargar el catálogo.',true);return}
  if(ref.status==='fulfilled'&&Array.isArray(ref.value.units)&&Array.isArray(ref.value.buildings)){docs=ref.value;$('catalogState').textContent+=' '+docs.units.length+' anuncios con nivel; consulta '+docs.retrieved+'.'}else $('catalogState').textContent+=' No se pudieron cargar las fichas arquitectónicas.';
- catalog={...catalog,projects:applyLocationReview(catalog.projects,docs.locationReview)};projectIndex=new Map(catalog.projects.map(p=>[p.id,p]));renderCrossCoverage();refreshEligible(true);if(!$('sProject').value)return;resetScenarioRange();renderScenario();renderCuts();
+ catalog={...catalog,projects:applyLocationReview(catalog.projects,docs.locationReview)};projectIndex=new Map(catalog.projects.map(p=>[p.id,p]));renderCrossCoverage();refreshEligible(true);$('resetMarketFilters').disabled=false;$('loadGuideExample').disabled=!docs.units.some(u=>u.project==='uribe:aquarela'&&u.block==='Violette'&&u.beds===2)||!projectIndex.has('uribe:aquarela');if(!$('sProject').value)return;resetScenarioRange();renderScenario();renderCuts();
 })();
