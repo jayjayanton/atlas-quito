@@ -8,17 +8,20 @@ export function floorNumber(u){
  if(u.group==='ground'||/^planta baja$/i.test(k))return 0;
  if(!/^-?\d+$/.test(k))return null;const f=Number(k);return Number.isInteger(f)&&Math.abs(f)<=100?f:null;
 }
-export function unitMetrics(u){
+export function unitMetrics(u,{areaAssumption="none"}={}){
  const area=pos(u.area)?u.area:null,construction=pos(u.construction)?u.construction:null,outdoor=num(u.outdoor)&&u.outdoor>=0?u.outdoor:null,price=pos(u.price)?u.price:null;
  // The remainder is a proxy, not certified covered/sellable area.
- const proxy=area!==null&&outdoor!==null&&area>outdoor?area-outdoor:null;
- return {area,construction,outdoor,price,covered:construction??proxy,coveredBasis:construction!==null?'construction':proxy!==null?'area_minus_outdoor_proxy':null,
+ const totalBasis=u.areaBasis==="total_confirmada"||areaAssumption==="total";
+ const subtractProxy=totalBasis&&area!==null&&outdoor!==null&&area>outdoor?area-outdoor:null;
+ const coveredProxy=areaAssumption==="covered"&&area!==null?area:null;
+ const proxy=subtractProxy??coveredProxy;
+ return {area,construction,outdoor,price,covered:construction??proxy,coveredBasis:construction!==null?'construction':subtractProxy!==null?'area_minus_outdoor_proxy':coveredProxy!==null?'advertised_area_as_covered_proxy':null,
  priceTotal:price!==null&&area!==null?price/area:null,priceCovered:price!==null&&construction!==null?price/construction:null};
 }
-export function groupFloors(units){
+export function groupFloors(units,options={}){
  const g=new Map();
  for(const u of units){const f=floorNumber(u);if(f===null)continue;const key=JSON.stringify([u.project,u.block||'',f]);if(!g.has(key))g.set(key,{project:u.project,block:u.block||'',floor:f,units:[]});g.get(key).units.push(u)}
- return [...g.values()].map(r=>{const m=r.units.map(unitMetrics);return {...r,n:r.units.length,areaCount:m.filter(x=>x.area!==null).length,areaSum:m.filter(x=>x.area!==null).reduce((s,x)=>s+x.area,0),coveredCount:m.filter(x=>x.covered!==null).length,proxyCount:m.filter(x=>x.coveredBasis==='area_minus_outdoor_proxy').length,coveredMedian:median(m.map(x=>x.covered)),areaMedian:median(m.map(x=>x.area)),outdoorMedian:median(m.map(x=>x.outdoor)),outdoorCount:m.filter(x=>x.outdoor!==null&&x.outdoor>0).length,knownOutdoor:m.filter(x=>x.outdoor!==null).length,priceTotalMedian:median(m.map(x=>x.priceTotal)),priceTotalCount:m.filter(x=>x.priceTotal!==null).length,priceCoveredMedian:median(m.map(x=>x.priceCovered)),priceCoveredCount:m.filter(x=>x.priceCovered!==null).length}}).sort((a,b)=>a.project.localeCompare(b.project)||a.block.localeCompare(b.block)||a.floor-b.floor);
+ return [...g.values()].map(r=>{const m=r.units.map(u=>unitMetrics(u,options));return {...r,n:r.units.length,areaCount:m.filter(x=>x.area!==null).length,areaSum:m.filter(x=>x.area!==null).reduce((s,x)=>s+x.area,0),coveredCount:m.filter(x=>x.covered!==null).length,proxyCount:m.filter(x=>x.coveredBasis&&x.coveredBasis!=='construction').length,coveredMedian:median(m.map(x=>x.covered)),areaMedian:median(m.map(x=>x.area)),outdoorMedian:median(m.map(x=>x.outdoor)),outdoorCount:m.filter(x=>x.outdoor!==null&&x.outdoor>0).length,knownOutdoor:m.filter(x=>x.outdoor!==null).length,priceTotalMedian:median(m.map(x=>x.priceTotal)),priceTotalCount:m.filter(x=>x.priceTotal!==null).length,priceCoveredMedian:median(m.map(x=>x.priceCovered)),priceCoveredCount:m.filter(x=>x.priceCovered!==null).length}}).sort((a,b)=>a.project.localeCompare(b.project)||a.block.localeCompare(b.block)||a.floor-b.floor);
 }
 const isoDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 export function validFloorCut(c){return c&&typeof c.project==='string'&&c.project.length>0&&typeof c.block==='string'&&Number.isInteger(c.floor)&&Math.abs(c.floor)<=100&&typeof c.beds==='string'&&/^(all|[1-9]\d?)$/.test(c.beds)&&typeof c.source==='string'&&c.source.trim().length>0&&isoDate(c.date)&&count(c.sold)&&count(c.total)&&c.total>0&&c.sold<=c.total}
@@ -35,7 +38,7 @@ export function floorAbsorption(cuts,scope){
   return {source,latest,previous:previous??null,conflict:!!(latestConflict||prevConflict),soldPct:latestConflict?null:100*latest.sold/latest.total,velocity,monthlyPct:velocity!==null?100*velocity/latest.total:null,days};
  }).sort((a,b)=>b.latest.date.localeCompare(a.latest.date)||a.source.localeCompare(b.source));
 }
-export function estimateLevel({floor,sampled,cohort,unitsPerLevel,manualCovered=null,manualOutdoor=null,manualPrice=null,groundOffset=null,terrainOffset=null,levelHeight=3,monthlyPct=null,growthPct=0,horizon=0}){
+export function estimateLevel({floor,sampled,cohort,unitsPerLevel,manualCovered=null,manualOutdoor=null,manualPrice=null,groundOffset=null,terrainOffset=null,levelHeight=3,monthlyPct=null,growthPct=0,horizon=0,priceAreaBasis="advertised_reference"}){
  const fallback=sampled||null;
  const choose=(own,all,manual)=>pos(manual)?{value:manual,basis:'manual'}:num(own)?{value:own,basis:'floor_sample'}:num(all)?{value:all,basis:'cohort_sample'}:{value:null,basis:'missing'};
  const covered=choose(fallback?.coveredMedian,cohort?.coveredMedian,manualCovered);
@@ -45,9 +48,11 @@ export function estimateLevel({floor,sampled,cohort,unitsPerLevel,manualCovered=
  const z=num(groundOffset)&&pos(levelHeight)&&Number.isInteger(floor)?groundOffset+floor*levelHeight:null;
  const total=covered.value!==null&&outdoor.value!==null?covered.value+outdoor.value:null;
  const rate=num(monthlyPct)&&monthlyPct>=0&&monthlyPct<=100?monthlyPct:null;
+ const referenceArea=choose(fallback?.areaMedian,cohort?.areaMedian,null);
+ const billable=priceAreaBasis==="total"?total:priceAreaBasis==="covered"?covered.value:referenceArea.value;
  const future=price.value!==null&&num(growthPct)&&growthPct>-100&&num(horizon)&&horizon>=0?price.value*Math.pow(1+growthPct/100,horizon/12):null;
  return{floor,unitsPerLevel:n,coveredPerUnit:covered.value,coveredBasis:covered.basis,outdoorPerUnit:outdoor.value,outdoorBasis:outdoor.basis,priceM2:price.value,priceBasis:price.basis,streetRelative:z,terrainRelative:z!==null&&num(terrainOffset)?z-terrainOffset:null,
- coveredLevel:n!==null&&covered.value!==null?n*covered.value:null,outdoorLevel:n!==null&&outdoor.value!==null?n*outdoor.value:null,totalLevel:n!==null&&total!==null?n*total:null,monthlyPct:rate,units30:n!==null&&rate!==null?n*rate/100:null,futurePriceM2:future,unitAsk:total!==null&&price.value!==null?total*price.value:null,futureUnitAsk:total!==null&&future!==null?total*future:null};
+ coveredLevel:n!==null&&covered.value!==null?n*covered.value:null,outdoorLevel:n!==null&&outdoor.value!==null?n*outdoor.value:null,totalLevel:n!==null&&total!==null?n*total:null,monthlyPct:rate,units30:n!==null&&rate!==null?n*rate/100:null,futurePriceM2:future,priceAreaBasis,billableArea:billable,unitAsk:billable!==null&&price.value!==null?billable*price.value:null,futureUnitAsk:billable!==null&&future!==null?billable*future:null};
 }
-export function cohortStats(units){const m=units.map(unitMetrics);return {coveredMedian:median(m.map(x=>x.covered)),outdoorMedian:median(m.map(x=>x.outdoor)),priceTotalMedian:median(m.map(x=>x.priceTotal))}}
+export function cohortStats(units,options={}){const m=units.map(u=>unitMetrics(u,options));return {areaMedian:median(m.map(x=>x.area)),coveredMedian:median(m.map(x=>x.covered)),outdoorMedian:median(m.map(x=>x.outdoor)),priceTotalMedian:median(m.map(x=>x.priceTotal))}}
 export function projectRate(soldPct,months){return num(soldPct)&&soldPct>=0&&soldPct<=100&&pos(months)?Math.min(100,soldPct/months):null}

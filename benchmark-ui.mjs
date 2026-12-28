@@ -1,4 +1,5 @@
 import {selectComparables,readingsFor,offeredPrice,unitSamples,summarizeComparables,stageGroup} from "./benchmark-model.mjs";
+import {applyLocationReview} from "./crossref-model.mjs";
 const $=id=>document.getElementById(id),mk=(t,x,c)=>{const n=document.createElement(t);if(x!==undefined)n.textContent=x;if(c)n.className=c;return n};
 const fmt=(v,d=2)=>typeof v==="number"&&Number.isFinite(v)?v.toLocaleString("es-EC",{maximumFractionDigits:d}):"—";
 const usd=v=>typeof v==="number"&&Number.isFinite(v)?"$"+fmt(v,0):"—";
@@ -91,13 +92,13 @@ export function initBenchmarks({map,initial}){
  const header=["proyecto_id","proyecto","promotor","sector","lat","lon","precision","etapa","distancia_m","fuente_ficha","fecha_ficha","precio_desde_usd","tipo_medicion","torre_etapa","tipologia","fuente_medicion","fecha_medicion","vendido_pct_declarado","remanente_no_confirmado_pct","disponibles_unidades","disponibles_pct_documentado","ventas_30_dias_cortes_compatibles","conflicto","discrepancia_comercial","unidades_anunciadas","fecha_unidades_anunciadas","estado_comercial","fecha_estado","fuente_catalogo","referencia_lat","referencia_lon","radio_m"];
  const data=rows.flatMap(p=>{const r=describe(p);return (r.readings.length?r.readings:[null]).map(c=>[p.id,p.name,p.developer,p.zone,p.lat,p.lon,p.precision,p.stage,p.distance.toFixed(1),p.source,p.asOf,offeredPrice(p,filters().beds),c?.kind,c?.phase,c?.model,c?.source,c?.observed,c?.sold,c?.unconfirmedRemainder,c?.open,c?.openPct,c?.velocity,c?.conflict,r.contradiction,r.listed,r.listedDate,r.status,r.statusDate,origin,focus.lat,focus.lon,$("benchRadius").value])});
  save("Atlas-Quito-Comparables.csv",header,data)};
- $("unitExport").onclick=()=>save("Atlas-Quito-Muestras-Verticales.csv",["proyecto_id","bloque","referencia_captura","planta_anunciada","grupo","dormitorios","construccion_m2","area_anunciada_m2","terraza_jardin_m2","precio_pedido_usd","parqueo","fuente","tipo_fuente","lat_punto_fuente","lon_punto_fuente","fecha_consulta_indice","cota_calle_verificada","disponibilidad_actual_verificada"],samples.map(u=>[u.project,u.block,u.ref,u.floor,u.group,u.beds,u.construction,u.area,u.outdoor,u.price,u.parking,u.source,u.sourceType||"Portal inmobiliario",u.lat,u.lon,records.retrieved,"No","No"]));
+ $("unitExport").onclick=()=>save("Atlas-Quito-Muestras-Verticales.csv",["proyecto_id","bloque","referencia_captura","planta_anunciada","grupo","dormitorios","construccion_m2","area_anunciada_m2","terraza_jardin_m2","precio_pedido_usd","parqueo","fuente","tipo_fuente","lat_punto_fuente","lon_punto_fuente","fecha_consulta_indice","cota_calle_verificada","disponibilidad_actual_verificada"],samples.map(u=>[u.project,u.block,u.ref,u.floor,u.group,u.beds,u.construction,u.area,u.outdoor,u.price,u.parking,u.source,u.sourceType||"Portal inmobiliario",u.lat,u.lon,u.observedDate||records.retrieved,"No","No"]));
  (async()=>{
- const [live,docs]=await Promise.allSettled([readJson("https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/api/catalog",9000),readJson("./benchmark-data.json",8000)]);
+ const [live,docs]=await Promise.allSettled([readJson("https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/api/catalog",9000),readJson("./benchmark-data.json?v=2026-12-28-crossref",8000)]);
  if(docs.status==="fulfilled"&&Array.isArray(docs.value.buildings)&&Array.isArray(docs.value.units))records=docs.value;
  try{if(live.status==="fulfilled"&&live.value.canEdit===false&&live.value.projects?.length&&!(live.value.reports?.length)){catalog=live.value;origin="Catálogo público en línea · fechas individuales según fuente";}else throw Error()}
  catch{try{catalog=await readJson("./inventory.json");origin="Copia pública del 12/12/2026 (no disponibilidad en tiempo real)";}catch{catalog=null}}
- loading=false;if(catalog){for(const dev of [...new Set(catalog.projects.map(p=>p.developer).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"))){const option=mk("option",dev);option.value=dev;$("benchDeveloper").append(option)}}render()
+ loading=false;if(catalog){catalog={...catalog,projects:applyLocationReview(catalog.projects,records.locationReview)};for(const dev of [...new Set(catalog.projects.map(p=>p.developer).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"))){const option=mk("option",dev);option.value=dev;$("benchDeveloper").append(option)}}render()
  })();
  return {setFocus};
 }

@@ -1,4 +1,4 @@
-import {initBenchmarks} from "./benchmark-ui.mjs?v=vertical2";
+import {initBenchmarks} from "./benchmark-ui.mjs?v=crossreference3";
 import {criteria,validPoint,offsets,shift,makeGrid,parseOSM,evaluate,terrain,economics} from "./suitability-model.mjs";
 const $=id=>document.getElementById(id), num=id=>$(id).value.trim()===""?NaN:Number($(id).value),
  fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString("es-EC",{maximumFractionDigits:d,minimumFractionDigits:0}):"—",
