@@ -145,7 +145,7 @@ $('printVertical').onclick=()=>print();
 (async()=>{
  for(const [id,k] of [['vLat','lat'],['vLon','lon'],['sGround','ground'],['sTerrain','terrain'],['sHeight','height']])if(query.has(k)&&query.get(k)!==''&&Number.isFinite(Number(query.get(k))))$(id).value=query.get(k);
  if(["Frente","Centro","Fondo","Otro punto"].includes(query.get("point"))) $("sPoint").value=query.get("point");
- if(query.has('radius')&&['0','1000','2000','3000','5000','10000'].includes(query.get('radius')))$('vRadius').value=query.get('radius');
+ if(query.has('radius')&&['0','500','1000','2000','3000','5000','10000'].includes(query.get('radius')))$('vRadius').value=query.get('radius');
  if(['all','1','2','3','4'].includes(query.get('beds')))$('vBeds').value=query.get('beds');
  const [live,local,ref]=await Promise.allSettled([read('https://atlas-quito-inmobiliario.sleek-buddy-0300.chatgpt.site/api/catalog',6000),read('./inventory.json'),read('./benchmark-data.json?v=2026-12-28-crossref')]);
  const good=x=>x?.canEdit===false&&Array.isArray(x.projects)&&x.projects.length&&!x.reports?.length;

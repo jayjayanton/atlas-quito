@@ -728,6 +728,9 @@ export default function Page() {
           <button onClick={() => { window.location.href = "./arquitectura.html"; }}>
             <Layers3 /> Arquitectura
           </button>
+          <button onClick={() => { window.location.href = "./entorno.html"; }}>
+            <MapPinned /> Entorno predial
+          </button>
         </nav>
         <div className="tools">
           <a
