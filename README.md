@@ -20,3 +20,25 @@ Con Node.js 22.13 o posterior, ejecuta `npm install`, `npm run build` y `npm run
 La sección de topografía usa cotas ingresadas por el usuario en un mismo datum (calle, frente, centro y fondo), calcula media aritmética de tres cotas relativas, desnivel, pendiente longitudinal y perfil. La altura de entrepiso sirve solo para expresar el desnivel en unidades de nivel; no calcula aprobación. El escenario de áreas usa número **supuesto** de subniveles, superficie bruta, eficiencia vendible, área base y precio del suelo; no incluye costos de obra ni verifica permisos. Se enlazan las reglas técnicas municipales y el PUGS. Es necesario contar con levantamiento de precisión para un análisis predial, verificar IRM, COS y demás condiciones y revisar cada frente por separado si existen varias vías.
 
 Pruebas: `node --test suitability.test.mjs`. El módulo estático usa Leaflet local y no requiere nuevos paquetes. El botón del visor principal se construye con `npm run build`.
+
+## Referentes de mercado y aprovechamiento vertical
+
+La sección de mercado permite seleccionar un centro (incluida una celda de aptitud), radio, promotor, etapa y dormitorios para contrastar los desarrollos georreferenciados del catálogo público. Distingue proyectos entregados, activos y otras etapas; la distancia es radial, no de recorrido. El mapa y las tablas incluyen precisión de ubicación, fuentes y fechas de los indicadores comerciales. Los registros VIS/VIP se excluyen inicialmente y pueden habilitarse.
+
+Los porcentajes de venta publicados se conservan como observaciones fechadas; su complemento no equivale a disponibilidad actual. Solo se presenta una tasa de disponibilidad cuando existe un denominador explícito y comparable. El ritmo de venta requiere dos mediciones consistentes de ventas acumuladas; la desaparición de un anuncio no demuestra una venta.
+
+El archivo `benchmark-data.json` aporta referentes arquitectónicos y ejemplos de unidades documentados en fuentes públicas, con nivel, tipología, superficie, espacios exteriores y precio anunciado cuando se encuentran publicados. La planta baja atribuida por un anuncio no verifica su cota respecto de la calle. El uso de subsuelos, la aprobación de áreas vendibles y las diferencias de precios por nivel no se deducen de los ejemplos. Las observaciones de anuncios no constituyen una muestra exhaustiva ni confirman stock vigente. El panel permite exportar las tablas de proyectos y unidades a CSV.
+
+Pruebas conjuntas: `node --test suitability.test.mjs benchmark.test.mjs`.
+
+## Benchmarking arquitectónico y distribución vertical
+
+[Consultar arquitectura](https://jayjayanton.github.io/atlas-quito/arquitectura.html), con acceso desde la navegación principal, las fichas de comparables y el perfil de terreno. La consulta admite etapa, proyecto, bloque, dormitorios y radio alrededor de un punto. El perfil predial puede transferir el desnivel centro–calle y la altura de entrepiso, pero no presupone una cota de planta baja.
+
+La tabla por nivel conserva las superficies anunciadas, la suma **parcial** de anuncios, medianas de área cubierta, exterior y precios por m² anunciado o por m² de construcción (denominadores distintos). Cuando falta superficie cubierta, la diferencia de área anunciada y exterior es un proxy identificado, no metraje certificado. Un anuncio tampoco acredita una cota respecto de la calle, disponibilidad vigente ni precio de cierre.
+
+El escenario usa medianas del mismo nivel, luego del mismo bloque y tipología si falta evidencia del nivel, o supuestos explícitos del analista. Calcula área cubierta vendible y exterior preliminar por nivel, estimaciones de cotas relativas, precio de referencia, escenario de crecimiento y absorción mensual. El número de unidades y tasa tienen ajustes individuales por nivel. Las cifras iniciales de cuatro unidades por nivel, 5 % de oferta original por 30 días y crecimiento de precio cero son valores de demostración editables, no estadísticas de mercado. Puede usar un porcentaje publicado de proyecto/bloque dividido por un período ingresado o extrapolar una tasa histórica compatible del nivel, cada método etiquetado; ningún supuesto se mezcla con los cortes documentados.
+
+El formulario de cortes por nivel acepta fuente, fecha, proyecto, bloque exacto y tipología, oferta original y ventas acumuladas. Solo dos cortes compatibles de la misma fuente, con denominador igual, ventas no decrecientes y fechas distintas permiten calcular ventas por 30 días y tasa como porcentaje de la oferta original. No se infiere venta por desaparición de anuncios. Los cortes aportados se guardan en el navegador, no en el catálogo público; exportación/importación JSON permite conservarlos. CSV separados para anuncios, agregados por nivel, cortes y escenarios llevan procedencia y denominadores, y el escenario se etiqueta explícitamente como no apto de etiqueta supervisada. Para modelos predictivos deben incorporarse más proyectos, cortes longitudinales, transacciones verificadas y características prediales; validar por tiempo y proyecto evitando fuga de datos.
+
+Pruebas: `node --test *.test.mjs` (incluye `vertical.test.mjs`).

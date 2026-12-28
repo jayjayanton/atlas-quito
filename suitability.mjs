@@ -1,3 +1,4 @@
+import {initBenchmarks} from "./benchmark-ui.mjs?v=vertical2";
 import {criteria,validPoint,offsets,shift,makeGrid,parseOSM,evaluate,terrain,economics} from "./suitability-model.mjs";
 const $=id=>document.getElementById(id), num=id=>$(id).value.trim()===""?NaN:Number($(id).value),
  fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString("es-EC",{maximumFractionDigits:d,minimumFractionDigits:0}):"—",
@@ -17,10 +18,11 @@ const gridLayer=L.layerGroup().addTo(map),boundary=L.layerGroup().addTo(map),pro
 let resultData=null,rows=[],choice="center",run=0,busy=false,abort=null,projectRecords=[];
 function clear(message){run++;abort?.abort();abort=null;busy=false;resultData=null;rows=[];choice="center";gridLayer.clearLayers();boundary.clearLayers();$("results").hidden=true;$("calculate").disabled=false;$("status").textContent=message||"Parámetros modificados. Calcula de nuevo."}
 function center(){return {lat:num("lat"),lon:num("lon")}}
+const benchmark=initBenchmarks({map,initial:center()});
 function inQuito(p){return validPoint(p)&&p.lat>=-0.65&&p.lat<=0.25&&p.lon>=-78.9&&p.lon<=-78.05}
-function updateCenter(p,pan=false){if(!validPoint(p))return;$("confirmFile").checked=false;$("lat").value=p.lat.toFixed(6);$("lon").value=p.lon.toFixed(6);marker.setLatLng([p.lat,p.lon]);if(pan)map.setView([p.lat,p.lon],Math.max(12,map.getZoom()));clear()}
+function updateCenter(p,pan=false){if(!validPoint(p))return;$("confirmFile").checked=false;$("lat").value=p.lat.toFixed(6);$("lon").value=p.lon.toFixed(6);marker.setLatLng([p.lat,p.lon]);if(pan)map.setView([p.lat,p.lon],Math.max(12,map.getZoom()));benchmark.setFocus(p);clear()}
 map.on("click",e=>{$("project").value="";updateCenter({lat:e.latlng.lat,lon:e.latlng.lng})});
-for(const id of ["lat","lon","study","services","road"]){$(id).addEventListener("change",()=>{$("confirmFile").checked=false;if(["lat","lon"].includes(id)){const p=center();$("project").value="";if(validPoint(p)){marker.setLatLng([p.lat,p.lon]);map.panTo([p.lat,p.lon])}}clear()})}
+for(const id of ["lat","lon","study","services","road"]){$(id).addEventListener("change",()=>{$("confirmFile").checked=false;if(["lat","lon"].includes(id)){const p=center();$("project").value="";if(validPoint(p)){marker.setLatLng([p.lat,p.lon]);map.panTo([p.lat,p.lon]);benchmark.setFocus(p)}}clear()})}
 (async()=>{try{const res=await fetch("./inventory.json");if(!res.ok)throw Error();const {projects}=await res.json();projectRecords=projects.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&inQuito(p)).sort((a,b)=>a.name.localeCompare(b.name,"es"));for(let i=0;i<projectRecords.length;i++){const p=projectRecords[i],option=mk("option",p.name+" · "+(p.zone||"")+" ("+(p.precision||"precisión sin confirmar")+")");option.value=String(i);$("project").append(option);const dot=L.circleMarker([p.lat,p.lon],{radius:4,weight:1,color:"#fff",fillColor:"#163c61",fillOpacity:.85,bubblingMouseEvents:false});dot.bindTooltip(mk("span",p.name+" · "+(p.zone||"")));dot.on("click",()=>{$("project").value=String(i);updateCenter({lat:p.lat,lon:p.lon},true)});projectLayer.addLayer(dot)}}catch{$("project").options[0].textContent="Inventario no disponible; marca un punto"}})();
 $("showProjects").addEventListener("change",()=>{$("showProjects").checked?projectLayer.addTo(map):projectLayer.remove()});
 $("project").addEventListener("change",()=>{if($("project").value!==""){const p=projectRecords[Number($("project").value)];updateCenter({lat:p.lat,lon:p.lon},true)}});
@@ -67,6 +69,7 @@ function renderDetail(r){
  $("details").replaceChildren();
  const nearby=projectRecords.filter(p=>Math.hypot(...offsets(p,r))<=1000); if(projectRecords.length){const counts=mk("p",nearby.length+" fichas del inventario del 12/12/2026 a 1 km (pueden incluir duplicados y posiciones aproximadas). Contexto de oferta, no demanda.","muted");$("details").append(counts)}
  const use=mk("button","Usar ubicación como referencia del terreno","secondary");use.onclick=()=>{$("parcel").value=val(r.lat,6)+", "+val(r.lon,6)+" · "+(r.id==="center"?"Centro":r.id);$("parcel").scrollIntoView({behavior:"smooth",block:"center"});$("parcel").focus({preventScroll:true})};$("details").append(use);
+ const compare=mk("button","Comparar proyectos alrededor de esta celda","secondary");compare.onclick=()=>{benchmark.setFocus(r,r.id==="center"?"Centro de consulta":"Celda "+r.id);$("comparables").scrollIntoView({behavior:"smooth",block:"start"})};$("details").append(compare);
  for(const c of criteria){const part=r.parts[c.key],el=mk("div",undefined,"part"),left=mk("div"),raw=r.raw[c.key];left.append(mk("b",c.label),mk("small",c.kind==="count"?fmt(raw,0)+" encontrados · máx. "+r.max[c.key]:raw===null?"Sin registro dentro del radio":fmt(raw,0)+" m"));const bar=mk("div",undefined,"bar"),fill=mk("span");fill.style.width=part.score+"%";bar.append(fill);left.append(bar);el.append(left,mk("span",fmt(part.score)+"/100"),mk("small",fmt(part.contribution)+" pts"));$("details").append(el)}
 }
 function csvValue(v){let t=String(v??"");if(/^[=+@]/.test(t)||(t.startsWith("-")&&!Number.isFinite(Number(t))))t="'"+t;return '"'+t.replaceAll('"','""')+'"'}
@@ -99,3 +102,5 @@ function renderEconomics(){const values=Object.fromEntries(econIds.map(id=>[id,n
 for(const id of econIds)$(id).addEventListener("input",renderEconomics);
 $("print").onclick=()=>window.print();
 renderTerrain();renderEconomics();
+
+$("terrainVertical").onclick=e=>{e.preventDefault();const q=new URLSearchParams();const p=center();if(validPoint(p)){q.set("lat",p.lat);q.set("lon",p.lon);q.set("radius","3000")}const street=num("street"),middle=num("middle"),height=num("levelHeight");if(Number.isFinite(street)&&Number.isFinite(middle)){q.set("terrain",middle-street);q.set("point","Centro")}if(Number.isFinite(height)&&height>0)q.set("height",height);location.href="./arquitectura.html?"+q.toString()+"#escenario"};
