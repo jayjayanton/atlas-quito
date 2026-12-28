@@ -51,6 +51,63 @@ export function floorAbsorption(cuts,scope){
   return {source,latest,previous:previous??null,conflict:!!(latestConflict||prevConflict),soldPct:latestConflict?null:100*latest.sold/latest.total,velocity,monthlyPct:velocity!==null?100*velocity/latest.total:null,days};
  }).sort((a,b)=>b.latest.date.localeCompare(a.latest.date)||a.source.localeCompare(b.source));
 }
+// Average of individual asking-price ratios, not a transaction price or a sum-of-areas ratio.
+const mean=values=>values.length?values.reduce((s,v)=>s+v,0)/values.length:null;
+export function comparableFloorSeries(cuts){
+ const groups=new Map();
+ for(const c of cuts.filter(validFloorCut)){
+  const key=JSON.stringify([c.project,c.block,c.floor,c.beds]);
+  if(!groups.has(key))groups.set(key,{scope:{project:c.project,block:c.block,floor:c.floor,beds:c.beds},cuts:[]});
+  groups.get(key).cuts.push(c);
+ }
+ // A blank block could overlap a named block of the same project/floor/bedroom scope.
+ const namedBlocks=new Set([...groups.values()].filter(g=>g.scope.block!=='').map(g=>JSON.stringify([g.scope.project,g.scope.floor,g.scope.beds])));
+ const usable=[],excluded=[];
+ for(const {scope,cuts:own} of groups.values()){
+  if(scope.block===''&&namedBlocks.has(JSON.stringify([scope.project,scope.floor,scope.beds]))){excluded.push({...scope,reason:'bloque_no_desambiguado'});continue}
+  const candidates=floorAbsorption(own,scope).filter(r=>r.monthlyPct!==null);
+  if(!candidates.length){excluded.push({...scope,reason:'sin_dos_cortes_compatibles'});continue}
+  const signature=r=>JSON.stringify([r.previous.date,r.latest.date,r.latest.total,r.previous.sold,r.latest.sold]);
+  if(new Set(candidates.map(signature)).size>1){excluded.push({...scope,reason:'fuentes_no_coincidentes'});continue}
+  const r=candidates[0];
+  usable.push({...scope,...r,sources:candidates.map(x=>x.source),original:r.latest.total});
+ }
+ return {usable,excluded};
+}
+function aggregateFloorSeries(series){
+ const original=series.reduce((sum,r)=>sum+r.original,0);
+ const velocity=series.reduce((sum,r)=>sum+r.velocity,0);
+ return {series:series.length,original,velocity:original?velocity:null,monthlyPct:original?100*velocity/original:null,
+  soldDuring:series.reduce((sum,r)=>sum+r.latest.sold-r.previous.sold,0),
+  since:series.length?series.map(r=>r.previous.date).sort()[0]:null,
+  until:series.length?series.map(r=>r.latest.date).sort().at(-1):null,
+  windowCount:new Set(series.map(r=>JSON.stringify([r.previous.date,r.latest.date]))).size};
+}
+export function floorPerformance(units,cuts,extra=[]){
+ const series=comparableFloorSeries(cuts);
+ const keys=[...new Set(['all','ground','upper','below','unknown',...extra])];
+ const rows=keys.map(key=>{
+  const selected=units.filter(u=>matchesFloor(floorNumber(u),key)),m=selected.map(u=>unitMetrics(u));
+  const advertised=m.map(x=>x.priceTotal).filter(num),construction=m.map(x=>x.priceCovered).filter(num);
+  const r=aggregateFloorSeries(series.usable.filter(x=>matchesFloor(x.floor,key)));
+  return {key,n:selected.length,projects:new Set(selected.map(u=>u.project)).size,
+   advertisedMean:mean(advertised),advertisedCount:advertised.length,constructionMean:mean(construction),constructionCount:construction.length,
+   ...r,excluded:series.excluded.filter(x=>matchesFloor(x.floor,key)).length};
+ });
+ // Match ground vs upper within the same project, block, bedroom definition, source and date window.
+ // For paired cohorts, weight each cohort equally after inventory-weighting the floors within it.
+ const groups=new Map();
+ for(const r of series.usable.filter(r=>r.floor>=0)){
+  const key=JSON.stringify([r.project,r.block,r.beds,r.source,r.previous.date,r.latest.date]);
+  if(!groups.has(key))groups.set(key,{ground:[],upper:[]});
+  groups.get(key)[floorCategory(r.floor)].push(r);
+ }
+ const pairs=[...groups.values()].filter(g=>g.ground.length&&g.upper.length).map(g=>({
+  ground:aggregateFloorSeries(g.ground),upper:aggregateFloorSeries(g.upper)
+ }));
+ const groundMean=mean(pairs.map(p=>p.ground.monthlyPct)),upperMean=mean(pairs.map(p=>p.upper.monthlyPct));
+ return {rows,pairs:{count:pairs.length,groundMean,upperMean,difference:groundMean===null?null:groundMean-upperMean}};
+}
 export function estimateLevel({floor,sampled,cohort,unitsPerLevel,manualCovered=null,manualOutdoor=null,manualPrice=null,groundOffset=null,terrainOffset=null,levelHeight=3,monthlyPct=null,growthPct=0,horizon=0,priceAreaBasis="advertised_reference"}){
  const fallback=sampled||null;
  const choose=(own,all,manual)=>pos(manual)?{value:manual,basis:'manual'}:num(own)?{value:own,basis:'floor_sample'}:num(all)?{value:all,basis:'cohort_sample'}:{value:null,basis:'missing'};

@@ -27,3 +27,50 @@ test('floor selector separates ground, upper, below and unreported; exact levels
  assert.equal(select('floor:1').length,0);
  assert.equal(select('nonsense').length,0);
 });
+
+test('categories compute per-listing mean asking ratios with separate surface denominators',async()=>{
+ const {floorPerformance}=await import('./vertical-model.mjs');
+ const ads=[{project:'p',floor:0,price:100000,area:100,construction:80},{project:'p',floor:0,price:60000,area:30},{project:'p',floor:2,price:120000,area:100},{project:'p',floor:null,price:80000,area:50},{project:'p',floor:0,price:0,area:50}];
+ const result=floorPerformance(ads,[],['floor:2']);
+ const g=result.rows.find(r=>r.key==='ground'),u=result.rows.find(r=>r.key==='unknown'),b=result.rows.find(r=>r.key==='below');
+ assert.equal(g.n,3);assert.equal(g.advertisedCount,2);assert.equal(g.advertisedMean,1500);
+ assert.equal(g.constructionMean,1250);assert.equal(g.constructionCount,1);
+ assert.equal(u.advertisedMean,1600);assert.equal(u.monthlyPct,null);assert.equal(b.advertisedMean,null);
+ assert.equal(result.rows.find(r=>r.key==='floor:2').advertisedMean,1200);
+ assert.equal(result.pairs.count,0);
+});
+
+test('category absorption inventory weights observed normalized 30-day rates; same cohort/window paired comparison',async()=>{
+ const {floorPerformance}=await import('./vertical-model.mjs');
+ const pair=(project,block,floor,total,start,end,source='same',dates=['2026-11-01','2026-12-01'])=>[{project,block,floor,total,beds:'all',date:dates[0],sold:start,source},{project,block,floor,total,beds:'all',date:dates[1],sold:end,source}];
+ const cuts=[...pair('p','A',0,10,0,4),...pair('p','A',2,20,0,2),...pair('p','A',3,10,1,3),...pair('q','B',2,100,0,20)];
+ const perf=floorPerformance([],cuts),g=perf.rows.find(r=>r.key==='ground'),u=perf.rows.find(r=>r.key==='upper');
+ assert.equal(g.monthlyPct,40);assert.equal(g.original,10);assert.equal(g.series,1);
+ assert.ok(Math.abs(u.monthlyPct-100*24/130)<1e-8);assert.equal(u.series,3);
+ assert.equal(perf.pairs.count,1);assert.equal(perf.pairs.groundMean,40);
+ assert.ok(Math.abs(perf.pairs.upperMean-100*4/30)<1e-8);
+ assert.ok(Math.abs(perf.pairs.difference-(40-100*4/30))<1e-8);
+});
+
+test('no absorption inferred from ads; identical source reports deduplicate, disagreement and overlapping blank block excluded',async()=>{
+ const {floorPerformance}=await import('./vertical-model.mjs');
+ const pair=(block,floor,total,end,source='A',dates=['2026-11-01','2026-12-01'])=>[{project:'p',block,floor,total,beds:'all',date:dates[0],sold:0,source},{project:'p',block,floor,total,beds:'all',date:dates[1],sold:end,source}];
+ const cuts=[...pair('T',0,10,0),...pair('T',0,10,0,'B'),...pair('',0,10,1),...pair('T',2,10,2),...pair('T',2,10,3,'B'),...pair('T',3,10,4,'A',['2026-10-01','2026-11-01'])];
+ const perf=floorPerformance([{project:'p',floor:0,price:100000,area:100}],cuts);
+ const g=perf.rows.find(r=>r.key==='ground'),u=perf.rows.find(r=>r.key==='upper');
+ assert.equal(g.monthlyPct,0);assert.equal(g.original,10);assert.equal(g.excluded,1);
+ assert.equal(u.series,1);assert.equal(u.excluded,1);
+ assert.equal(perf.pairs.count,0);
+ assert.equal(perf.rows.find(r=>r.key==='unknown').monthlyPct,null);
+});
+
+test('public sample category mean prices reproduce documented dataset and no historical level cuts',async()=>{
+ const {floorPerformance}=await import('./vertical-model.mjs');
+ const r=floorPerformance([...data.units,...data.unlocatedUnits],[]).rows;
+ assert.equal(Math.round(r.find(x=>x.key==='ground').advertisedMean),1957);
+ assert.equal(Math.round(r.find(x=>x.key==='upper').advertisedMean),2664);
+ assert.equal(Math.round(r.find(x=>x.key==='unknown').advertisedMean),2051);
+ assert.equal(r.find(x=>x.key==='ground').constructionCount,4);
+ assert.equal(r.find(x=>x.key==='upper').constructionCount,65);
+ assert.ok(r.every(x=>x.monthlyPct===null));
+});

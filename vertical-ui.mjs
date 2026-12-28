@@ -1,5 +1,5 @@
 import {selectComparables,readingsFor,stageGroup} from './benchmark-model.mjs';
-import {floorNumber,unitMetrics,groupFloors,matchesFloor,floorFilterSummary,floorAbsorption,validFloorCut,cohortStats,estimateLevel,projectRate} from './vertical-model.mjs?v=3';
+import {floorNumber,unitMetrics,groupFloors,matchesFloor,floorFilterSummary,floorPerformance,floorAbsorption,validFloorCut,cohortStats,estimateLevel,projectRate} from './vertical-model.mjs?v=4';
 import {crossrefTypologies,crossrefAdvertised,applyLocationReview} from './crossref-model.mjs';
 const $=id=>document.getElementById(id),mk=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 const fmt=(v,d=1)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('es-EC',{maximumFractionDigits:d}):'—',usd=v=>v===null||!Number.isFinite(v)?'—':'$'+fmt(v,0),pct=v=>v===null||!Number.isFinite(v)?'—':fmt(v,1)+' %';
@@ -85,11 +85,32 @@ function renderFloorFilter(base,tracked){
   b.onclick=()=>{floorFilter=key;renderObservations();[...sum.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus()};sum.append(b);
  }
 }
+function renderPerformance(base,tracked){
+ const perf=floorPerformance(base,tracked,floorFilter.startsWith('floor:')?[floorFilter]:[]);
+ const table=$('vFloorPerformance');table.replaceChildren();
+ for(const r of perf.rows){
+  const label=floorLabels[r.key]||fl(Number(r.key.slice(6))),tr=mk('tr');
+  if(r.key===floorFilter)tr.className='floor-performance-selected';
+  const priced=(value,n)=>td(usd(value),n?fmt(n,0)+' anuncios con precio y área':'Sin datos');
+  const caption=r.series?(r.since+' → '+r.until+' · '+r.windowCount+' ventana(s)'):'Sin dos cortes compatibles';
+  tr.append(td(label),td(fmt(r.n,0),fmt(r.projects,0)+(r.projects===1?' proyecto':' proyectos')),priced(r.advertisedMean,r.advertisedCount),priced(r.constructionMean,r.constructionCount),
+   td(r.monthlyPct===null?'Sin evidencia':pct(r.monthlyPct),r.series?fmt(r.velocity,2)+' unidades / 30 d':null),
+   td(r.series?fmt(r.series,0)+' / '+fmt(r.original,0):'—',caption+(r.excluded?' · '+r.excluded+(r.excluded===1?' serie excluida':' series excluidas'):'')));
+  const labels=['Categoría','Anuncios','USD/m² anunciado','USD/m² construcción','Absorción / 30 días','Series / oferta inicial'];
+  [...tr.cells].forEach((cell,i)=>cell.dataset.label=labels[i]);table.append(tr);
+ }
+ const p=perf.pairs,result=$('vPairResult');result.replaceChildren();
+ result.append(mk('b','¿Se vende más rápido la planta baja?'));
+ if(!p.count)result.append(mk('p','Aún no se puede determinar: faltan dos cortes compatibles para ambas categorías en el mismo proyecto, bloque, tipología, fuente y período. Los precios pedidos no demuestran velocidad de venta.'));
+ else result.append(mk('p','En '+fmt(p.count,0)+' comparación(es) emparejada(s): planta baja '+pct(p.groundMean)+' / 30 días; pisos superiores '+pct(p.upperMean)+' / 30 días. Diferencia PB − superiores: '+(p.difference>0?'+':'')+fmt(p.difference,2)+' puntos porcentuales. '+(p.count===1?'Una sola comparación: no generalizar.':'Resultado observacional; no demuestra preferencia causal.')));
+ $('floorPerformanceCsv').disabled=!base.length&&!tracked.length;
+ $('floorPerformanceCsv').onclick=()=>csv('Atlas-Quito-Comparativo-Categorias-Nivel.csv',['categoria','anuncios','proyectos','precio_pedido_promedio_m2_anunciado','n_precio_anunciado','precio_pedido_promedio_m2_construccion','n_precio_construccion','absorcion_pct_oferta_original_30_dias','ventas_normalizadas_30_dias','series_compatibles','unidades_originales','ventas_incrementales_en_cortes','inicio_min','fin_max','ventanas_distintas','series_excluidas','pares_pb_superiores','pb_tasa_media_emparejada','superior_tasa_media_emparejada','diferencia_pb_superior_pp','evidencia'],perf.rows.map(r=>[floorLabels[r.key]||fl(Number(r.key.slice(6))),r.n,r.projects,r.advertisedMean,r.advertisedCount,r.constructionMean,r.constructionCount,r.monthlyPct,r.velocity,r.series,r.series?r.original:null,r.series?r.soldDuring:null,r.since,r.until,r.windowCount,r.excluded,p.count,p.groundMean,p.upperMean,p.difference,'precios_pedidos_y_cortes_aportados_no_ventas_verificadas']));
+}
 function renderObservations(){
  const base=selectedUnits();
  const ids=new Set(eligible.map(p=>p.id)),pid=$('vProject').value,block=$('vBlock').value,beds=$('vBeds').value;
  const tracked=cuts.filter(c=>ids.has(c.project)&&(pid==='all'||c.project===pid)&&(block==='all'||c.block===actualBlock(block))&&c.beds===beds);
- renderFloorFilter(base,tracked);
+ renderFloorFilter(base,tracked);renderPerformance(base,tracked);
  unitRows=base.filter(u=>matchesFloor(floorNumber(u),floorFilter));floors=groupFloors(unitRows);
  const unknown=unitRows.filter(u=>floorNumber(u)===null).length;
  msg('vFloorStatus',fmt(unitRows.length,0)+' de '+fmt(base.length,0)+' anuncios en la selección. '+(unknown?fmt(unknown,0)+' sin nivel nominal: disponibles en Unidades y fuentes de respaldo y en el CSV; no se asignan a un piso. ':'')+'Nivel nominal, no cota comprobada respecto a calle o terreno.');
