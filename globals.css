@@ -1655,3 +1655,10 @@ fieldset {
     padding-inline: 9px;
   }
 }
+
+/* Six primary views, including the aptitude explorer, remain usable on phones. */
+@media (max-width: 760px) {
+  header nav { overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; }
+  header nav button { flex: 1 0 auto; padding: 0 8px; white-space: nowrap; }
+  header nav button svg { display: none; }
+}

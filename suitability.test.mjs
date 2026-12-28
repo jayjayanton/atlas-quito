@@ -1,0 +1,13 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {shift,makeGrid,segmentDistance,parseOSM,evaluate,terrain,economics} from "./suitability-model.mjs";
+const p={lat:-.19,lon:-78.48};
+const data={roads:[[shift(p,-500,100),shift(p,500,100)]],schools:[shift(p,0,50)],hospitals:[],malls:[],urban:[],tourism:[]};
+test("distance measured to road segment, not vertex",()=>assert.ok(Math.abs(segmentDistance(p,...data.roads[0])-100)<.001));
+test("site score normalizes weights and excludes zero-weight criteria",()=>{const [a]=evaluate([p],data,{roads:3,schools:1},2000,1000);assert.ok(Math.abs(a.score-92.5)<.01);assert.equal(a.parts.roads.weight,.75);assert.equal(a.parts.schools.weight,.25);assert.equal(evaluate([p],data,{},2000,1000)[0].score,null)});
+test("roads outside max distance return explicit null and zero score",()=>{const [a]=evaluate([p],data,{roads:1},2000,50);assert.equal(a.raw.roads,null);assert.equal(a.score,0)});
+test("bounded 500 m grid includes center and unique cells",()=>{const g=makeGrid(p,1000);assert.equal(g.length,13);assert.equal(new Set(g.map(x=>x.id)).size,g.length);assert.ok(g.every(x=>Math.hypot(x.x,x.y)<=1000))});
+test("partial Overpass results fail closed; repeated tags deduplicate same element",()=>{assert.throws(()=>parseOSM({elements:[],remark:"timed out"}));const d=parseOSM({elements:[{type:"node",id:1,lat:p.lat,lon:p.lon,tags:{amenity:"hospital",healthcare:"hospital"}},{type:"way",id:2,tags:{highway:"primary"},geometry:data.roads[0]}]});assert.equal(d.hospitals.length,1);assert.equal(d.roads.length,1)});
+test("audio example remains relative to street and does not infer unknown depth",()=>{const t=terrain({street:0,front:0,middle:1,rear:3,depth:NaN,levelHeight:3});assert.equal(t.mean,4/3);assert.equal(t.relief,3);assert.equal(t.slope,null);assert.equal(t.equivalent,1);assert.equal(terrain({street:NaN,front:0,middle:1,rear:3}),null)});
+test("absolute elevation inputs, descending slope and grade",()=>{const t=terrain({street:2800,front:2801,middle:2799,rear:2797,depth:20,levelHeight:3});assert.deepEqual(t.levels,[1,-1,-3]);assert.equal(t.slope,-20);assert.equal(t.negative,3)});
+test("yield scenario separates additional area and cost efficiency",()=>{const x=economics({base:1000,extraFloors:2,areaPerFloor:200,efficiency:75,land:250000});assert.equal(x.increment,300);assert.equal(x.total,1300);assert.equal(x.baseline,250);assert.ok(Math.abs(x.scenario-192.30769)<.001);assert.equal(economics({base:1000,extraFloors:1.5,areaPerFloor:200,efficiency:75,land:250000}),null)});

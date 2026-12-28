@@ -722,6 +722,9 @@ export default function Page() {
               </button>
             );
           })}
+          <button onClick={() => { window.location.href = "./aptitud.html"; }}>
+            <MapPinned /> Aptitud
+          </button>
         </nav>
         <div className="tools">
           <a
