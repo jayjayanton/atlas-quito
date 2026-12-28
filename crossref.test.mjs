@@ -5,3 +5,11 @@ test('211 published references cross-reference as houses not apartment levels',(
 test('expanded sample has real catalogue joins, explicit floors and distinct unresolved rows',()=>{const ids=new Set(catalog.projects.map(p=>p.id)),all=[...data.units,...data.unlocatedUnits];assert.equal(data.units.length,474);assert.equal(data.unlocatedUnits.length,66);assert.equal(new Set(data.units.map(x=>x.project)).size,15);assert.equal(new Set(all.map(x=>x.ref)).size,540);assert.ok(all.every(x=>ids.has(x.project)&&x.price>0&&x.area>0&&x.source.startsWith('https://')));assert.ok(data.units.every(x=>floorNumber(x)!==null));assert.ok(data.unlocatedUnits.every(x=>floorNumber(x)===null));assert.ok(data.units.filter(x=>x.project==='uribe:qapital').every(x=>unitMetrics(x).covered===null))});
 test('unclear area basis never assumes sellable area, optional analyst assumption is explicit',()=>{const u={project:'p',floor:'2',price:200000,area:100,outdoor:20,areaBasis:'anunciada_sin_definicion_cubierta_total'};assert.equal(groupFloors([u])[0].coveredMedian,null);assert.equal(groupFloors([u],{areaAssumption:'total'})[0].coveredMedian,80);const x=estimateLevel({floor:2,sampled:groupFloors([u])[0],cohort:cohortStats([u]),unitsPerLevel:4});assert.equal(x.coveredLevel,null);assert.equal(x.unitAsk,200000)});
 test('Qapital location review preserves original coordinates and source',()=>{const p=catalog.projects.find(p=>p.id==='uribe:qapital'),r=applyLocationReview([p],data.locationReview)[0];assert.equal(r.catalogLon,p.lon);assert.equal(r.lon,-78.482221707919);assert.ok(r.locationReview.source.startsWith('https://'));assert.equal(p.lon,-78.501384)});
+
+test('expanded apartment sample reconciles nominal floor filters to all 540 listings',async()=>{
+ const {floorFilterSummary}=await import('./vertical-model.mjs');
+ const fs=await import('node:fs');
+ const docs=JSON.parse(fs.readFileSync(new URL('./benchmark-data.json',import.meta.url)));
+ const {counts}=floorFilterSummary([...docs.units,...docs.unlocatedUnits]);
+ assert.deepEqual(counts,{all:540,ground:34,upper:440,below:0,unknown:66});
+});

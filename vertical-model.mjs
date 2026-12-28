@@ -8,6 +8,19 @@ export function floorNumber(u){
  if(u.group==='ground'||/^planta baja$/i.test(k))return 0;
  if(!/^-?\d+$/.test(k))return null;const f=Number(k);return Number.isInteger(f)&&Math.abs(f)<=100?f:null;
 }
+// Nominal floor categories; do not infer street-relative elevation or basement approval.
+export const floorCategory=floor=>floor===null?'unknown':floor<0?'below':floor===0?'ground':'upper';
+export function matchesFloor(floor,filter='all'){
+ if(filter==='all')return true;
+ if(['ground','upper','below','unknown'].includes(filter))return floorCategory(floor)===filter;
+ if(/^floor:-?\d+$/.test(filter))return floor!==null&&floor===Number(filter.slice(6));
+ return false;
+}
+export function floorFilterSummary(units){
+ const counts={all:units.length,ground:0,upper:0,below:0,unknown:0},levels=new Map();
+ for(const u of units){const f=floorNumber(u);counts[floorCategory(f)]++;if(f!==null)levels.set(f,(levels.get(f)||0)+1)}
+ return {counts,levels:[...levels].sort(([a],[b])=>a-b)};
+}
 export function unitMetrics(u,{areaAssumption="none"}={}){
  const area=pos(u.area)?u.area:null,construction=pos(u.construction)?u.construction:null,outdoor=num(u.outdoor)&&u.outdoor>=0?u.outdoor:null,price=pos(u.price)?u.price:null;
  // The remainder is a proxy, not certified covered/sellable area.

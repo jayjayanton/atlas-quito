@@ -1,5 +1,5 @@
 import {selectComparables,readingsFor,stageGroup} from './benchmark-model.mjs';
-import {floorNumber,unitMetrics,groupFloors,floorAbsorption,validFloorCut,cohortStats,estimateLevel,projectRate} from './vertical-model.mjs?v=2';
+import {floorNumber,unitMetrics,groupFloors,matchesFloor,floorFilterSummary,floorAbsorption,validFloorCut,cohortStats,estimateLevel,projectRate} from './vertical-model.mjs?v=3';
 import {crossrefTypologies,crossrefAdvertised,applyLocationReview} from './crossref-model.mjs';
 const $=id=>document.getElementById(id),mk=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 const fmt=(v,d=1)=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('es-EC',{maximumFractionDigits:d}):'—',usd=v=>v===null||!Number.isFinite(v)?'—':'$'+fmt(v,0),pct=v=>v===null||!Number.isFinite(v)?'—':fmt(v,1)+' %';
@@ -25,7 +25,8 @@ function csv(name,head,data){download(name,'\ufeff'+[head,...data].map(a=>a.map(
 async function read(url,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal,credentials:'omit'});if(!r.ok)throw Error();return await r.json()}finally{clearTimeout(t)}}
 const projectName=id=>projectIndex.get(id)?.name||id;
 const projectLabel=p=>p.name+' · '+p.developer;
-const blocksFor=id=>[...new Set([...docs.units.filter(u=>u.project===id).map(u=>u.block||''),...cuts.filter(c=>c.project===id).map(c=>c.block)])].sort();
+const allAds=()=>[...docs.units,...(docs.unlocatedUnits||[])];
+const blocksFor=id=>[...new Set([...allAds().filter(u=>u.project===id).map(u=>u.block||''),...cuts.filter(c=>c.project===id).map(c=>c.block)])].sort();
 function projectsOptions(id,all=false,selection){optionList(id,[...(all?[['all','Todos los proyectos']]:[]),...eligible.map(p=>[p.id,projectLabel(p)])],selection)}
 function chooseBlocks(id,project,all=false,selection){const blocks=project==='all'?[]:blocksFor(project);optionList(id,[...(all?[['all','Todos los bloques']]:[]),...(blocks.length?blocks.map(b=>[b===''?'_none':b,b||'Sin bloque publicado']):[['_none','Sin bloque publicado']])],selection)}
 const actualBlock=v=>v==='_none'?'':v;
@@ -62,27 +63,48 @@ function renderCrossCoverage(){
 }
 function selectedUnits(){
  const ids=new Set(eligible.map(p=>p.id)),project=$('vProject').value,block=$('vBlock').value,beds=$('vBeds').value;
- return docs.units.filter(u=>ids.has(u.project)&&(project==='all'||u.project===project)&&(block==='all'||(u.block||'')===actualBlock(block))&&(beds==='all'||u.beds===Number(beds)));
+ return allAds().filter(u=>ids.has(u.project)&&(project==='all'||u.project===project)&&(block==='all'||(u.block||'')===actualBlock(block))&&(beds==='all'||u.beds===Number(beds)));
 }
 const actualRates=(f,beds=$('vBeds').value)=>floorAbsorption(cuts,{project:f.project,block:f.block,floor:f.floor,beds});
 function rateCell(f,short=false){const d=mk('td');const rates=actualRates(f);if(!rates.length){d.textContent='Sin cortes';return d}
  for(const r of rates){const e=mk('div');e.append(mk('b',r.conflict?'Conflicto de cortes':r.monthlyPct!==null?pct(r.monthlyPct)+' / 30 d':r.soldPct!==null?pct(r.soldPct)+' vendido':'Sin tasa'));
  e.append(mk('small',(r.velocity!==null?fmt(r.velocity,2)+' unidades/30 d · ':'')+r.latest.date+' · '+r.source+(r.previous?' · desde '+r.previous.date:'')));if(r.monthlyPct===null&&!r.conflict)e.append(mk('small','Sin dos cortes comparables'));d.append(e)}
  return d}
+const floorLabels={all:'Todos',ground:'Planta baja',upper:'Pisos superiores',below:'Niveles inferiores',unknown:'Sin nivel publicado'};
+let floorFilter=query.get('level')||'all';
+function renderFloorFilter(base,tracked){
+ const {counts,levels}=floorFilterSummary(base),choices=new Map(levels);
+ for(const c of tracked)if(!choices.has(c.floor))choices.set(c.floor,0);
+ if(/^floor:-?\d+$/.test(floorFilter)&&!choices.has(Number(floorFilter.slice(6))))choices.set(Number(floorFilter.slice(6)),0);
+ const options=[...Object.entries(floorLabels).map(([key,label])=>[key,label+' ('+fmt(counts[key],0)+')']),...[...choices].sort(([a],[b])=>a-b).map(([floor,n])=>['floor:'+floor,fl(floor)+' ('+fmt(n,0)+')'])];
+ if(!options.some(([key])=>key===floorFilter))floorFilter='all';
+ optionList('vFloor',options,floorFilter);
+ const sum=$('vFloorSummary');sum.replaceChildren();
+ for(const [key,label] of Object.entries(floorLabels)){
+  const b=mk('button',undefined,'floor-filter-button');b.type='button';b.setAttribute('aria-pressed',String(floorFilter===key));b.append(mk('strong',fmt(counts[key],0)),mk('span',label));
+  b.onclick=()=>{floorFilter=key;renderObservations();[...sum.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus()};sum.append(b);
+ }
+}
 function renderObservations(){
- unitRows=selectedUnits();floors=groupFloors(unitRows);
- // Include a tracked floor even if no public unit advert was captured.
+ const base=selectedUnits();
  const ids=new Set(eligible.map(p=>p.id)),pid=$('vProject').value,block=$('vBlock').value,beds=$('vBeds').value;
- for(const c of cuts.filter(c=>ids.has(c.project)&&(pid==='all'||c.project===pid)&&(block==='all'||c.block===actualBlock(block))&&c.beds===beds)){
+ const tracked=cuts.filter(c=>ids.has(c.project)&&(pid==='all'||c.project===pid)&&(block==='all'||c.block===actualBlock(block))&&c.beds===beds);
+ renderFloorFilter(base,tracked);
+ unitRows=base.filter(u=>matchesFloor(floorNumber(u),floorFilter));floors=groupFloors(unitRows);
+ const unknown=unitRows.filter(u=>floorNumber(u)===null).length;
+ msg('vFloorStatus',fmt(unitRows.length,0)+' de '+fmt(base.length,0)+' anuncios en la selección. '+(unknown?fmt(unknown,0)+' sin nivel nominal: disponibles en Unidades y fuentes de respaldo y en el CSV; no se asignan a un piso. ':'')+'Nivel nominal, no cota comprobada respecto a calle o terreno.');
+ if(floorFilter==='unknown')$('unitDetails').open=true;
+ // Include a tracked floor even if no public unit advert was captured.
+ for(const c of tracked.filter(c=>matchesFloor(c.floor,floorFilter))){
  if(!floors.some(f=>f.project===c.project&&f.block===c.block&&f.floor===c.floor))floors.push({project:c.project,block:c.block,floor:c.floor,units:[],n:0,areaCount:0,areaSum:0,coveredCount:0,proxyCount:0,coveredMedian:null,outdoorMedian:null,outdoorCount:0,knownOutdoor:0,priceTotalMedian:null,priceTotalCount:0,priceCoveredMedian:null,priceCoveredCount:0});
  }
  floors.sort((a,b)=>projectName(a.project).localeCompare(projectName(b.project))||a.block.localeCompare(b.block)||a.floor-b.floor);
- const m=$('vMetrics');m.replaceChildren();metric(m,'Proyectos en filtro',eligible.length);metric(m,'Apartamentos anunciados',unitRows.length);metric(m,'Niveles / bloques con datos',floors.length);metric(m,'Niveles con dos cortes compatibles',floors.filter(f=>actualRates(f).some(r=>r.monthlyPct!==null)).length);
+ const m=$('vMetrics');m.replaceChildren();metric(m,'Proyectos con datos en la selección',new Set([...unitRows,...floors].map(u=>u.project)).size);metric(m,'Anuncios en la selección',unitRows.length);metric(m,'Niveles / bloques con datos',floors.length);metric(m,'Niveles con dos cortes compatibles',floors.filter(f=>actualRates(f).some(r=>r.monthlyPct!==null)).length);
  const table=$('vFloors');table.replaceChildren();
  for(const f of floors){const tr=mk('tr');tr.append(td(projectName(f.project)+' · '+fl(f.floor),f.block||'Sin bloque publicado'),td(String(f.n)),td(f.areaCount?fmt(f.areaSum):'—',f.areaCount?'Suma de '+f.areaCount+' anuncios; no total de piso':null),td(fmt(f.coveredMedian),f.coveredCount?f.coveredCount+' muestras · '+f.proxyCount+' proxy(s)':null),td(fmt(f.outdoorMedian),f.knownOutdoor?f.outdoorCount+' con exterior / '+f.knownOutdoor+' datos':null),td(usd(f.priceTotalMedian),f.priceTotalCount+' cocientes individuales'),td(usd(f.priceCoveredMedian),f.priceCoveredCount+' con construcción publicada'),rateCell(f));table.append(tr)}
  if(!floors.length)empty('vFloors','Sin datos por nivel para los filtros seleccionados. No implica ausencia de oferta.',8);
  if(!(Number($('vRadius').value)>0&&(val('vLat')===null||val('vLon')===null||Math.abs(val('vLat'))>90||Math.abs(val('vLon'))>180)))msg('floorComment','PB y pisos numéricos según anuncios, no cotas verificadas. Medianas por bloque y nivel; el precio incluye los componentes que anuncie la fuente (p. ej. parqueo). El área anunciada no se presume cubierta ni total.');
- const uTable=$('vUnits');uTable.replaceChildren();for(const u of unitRows){const m=unitMetrics(u),tr=mk('tr'),src=mk('td');src.append(link((u.sourceType||'Portal')+' ↗',u.source),mk('small','Consulta '+(u.observedDate||docs.retrieved)+' · '+(u.ref||'')));tr.append(td(projectName(u.project),u.block||'Sin bloque'),td(u.floor),td(fmt(u.beds,0)),td(fmt(m.construction,2)),td(fmt(m.area,2)),td(fmt(m.outdoor,2)),td(usd(m.price)),td(usd(m.priceTotal)),td(usd(m.priceCovered)),src);uTable.append(tr)}
+ const uTable=$('vUnits');uTable.replaceChildren();for(const u of unitRows){const m=unitMetrics(u),tr=mk('tr'),src=mk('td');src.append(link((u.sourceType||'Portal')+' ↗',u.source),mk('small','Consulta '+(u.observedDate||docs.retrieved)+' · '+(u.ref||'')));tr.append(td(projectName(u.project),u.block||'Sin bloque'),td(floorNumber(u)===null?'Sin nivel publicado':u.floor??fl(floorNumber(u))),td(fmt(u.beds,0)),td(fmt(m.construction,2)),td(fmt(m.area,2)),td(fmt(m.outdoor,2)),td(usd(m.price)),td(usd(m.priceTotal)),td(usd(m.priceCovered)),src);uTable.append(tr)}
  if(!unitRows.length)empty('vUnits','Sin anuncios documentados.',10);
  const a=$('vArchitecture');a.replaceChildren();for(const b of docs.buildings.filter(a=>ids.has(a.project)&&(pid==='all'||pid===a.project))){const e=mk('div',undefined,'bench-arch');e.append(mk('b',b.label),mk('p',b.description),link(b.sourceType+' ↗',b.source));a.append(e)}
  const bars=$('priceBars');bars.replaceChildren();const priced=floors.filter(f=>f.priceTotalMedian!==null).slice(0,24);if(priced.length){bars.append(mk('h3','Precio pedido mediano por m² anunciado'));const max=Math.max(...priced.map(f=>f.priceTotalMedian));for(const f of priced){const row=mk('div',undefined,'v-bar'),track=mk('div',undefined,'v-bar-track'),span=mk('span');span.style.width=(100*f.priceTotalMedian/max)+'%';track.append(span);row.append(mk('span',projectName(f.project)+' '+(f.block||'')+' · '+fl(f.floor)),track,mk('b',usd(f.priceTotalMedian)));bars.append(row)}}
@@ -138,6 +160,7 @@ $('floorDownload').onclick=()=>csv('Atlas-Quito-Arquitectura-Niveles.csv',['proy
 $('scenarioDownload').onclick=()=>csv('Atlas-Quito-Arquitectura-Escenario.csv',['tipo_evidencia','proyecto_referencia_id','bloque','dormitorios','nivel','n_muestras_nivel','n_muestras_bloque','unidades_supuesto','base_unidades','cota_pb_vs_calle_supuesto_m','cota_terreno_vs_calle_supuesto_m','punto_terreno','altura_entrepiso_supuesto_m','nivel_vs_calle_estimado_m','nivel_vs_terreno_estimado_m','area_cubierta_unidad_est_m2','base_area_cubierta','area_exterior_unidad_est_m2','base_exterior','supuesto_definicion_area','area_m2_usada_precio_unidad','area_vendible_cubierta_nivel_est_m2','area_exterior_nivel_est_m2','area_total_nivel_est_m2','precio_m2_anunciado_base','base_precio','crecimiento_anual_supuesto_pct','horizonte_meses','precio_m2_futuro_escenario','precio_unidad_base_escenario','precio_unidad_futuro_escenario','absorcion_pct_30d_supuesto','unidades_30d_supuesto','metodo_tasa','base_tasa_nivel','fuente_corte_nivel','fecha_corte_nivel','ventas_pct_proyecto_fuente','fecha_pct_proyecto','fuente_pct_proyecto','meses_supuesto','fuentes_anuncios','fecha_consulta'],scenario.map(e=>{const m=scenarioMeta,c=m.projectCut;return['escenario_no_etiqueta',m.project,m.block,m.beds,e.floor,e.sampleCount,e.cohortCount,e.unitsPerLevel,e.unitBasis,m.groundOffset,m.terrainOffset,m.point,m.levelHeight,e.streetRelative,e.terrainRelative,e.coveredPerUnit,e.coveredBasis,e.outdoorPerUnit,e.outdoorBasis,m.areaAssumption,e.billableArea,e.coveredLevel,e.outdoorLevel,e.totalLevel,e.priceM2,e.priceBasis,m.growthPct,m.horizon,e.futurePriceM2,e.unitAsk,e.futureUnitAsk,e.monthlyPct,e.units30,m.rateMode,e.rateBasis,e.priorSource,e.priorDate,c?.sold,c?.observed,c?.source,m.elapsedMonths,e.sources,m.sourceDate]}));
 for(const id of ['vLat','vLon','vRadius','vStage'])$(id).addEventListener('change',()=>refreshEligible());
 $('vProject').onchange=()=>{chooseBlocks('vBlock',$('vProject').value,true);renderObservations()};
+$('vFloor').onchange=()=>{floorFilter=$('vFloor').value;renderObservations()};
 $('vBlock').onchange=renderObservations;$('vBeds').onchange=()=>{renderObservations();renderScenario()};
 $('sProject').onchange=()=>{chooseBlocks('sBlock',$('sProject').value);resetScenarioRange();renderScenario()};$('sBlock').onchange=()=>{resetScenarioRange();renderScenario()};
 for(const id of ['sFirst','sLast','sUnits','sGround','sHeight','sTerrain','sPoint','sAreaAssumption','sCovered','sOutdoor','sPrice','sRateMode','sRate','sMonths','sGrowth','sHorizon'])$(id).addEventListener('input',renderScenario);

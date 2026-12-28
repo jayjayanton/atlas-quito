@@ -33,7 +33,7 @@ Pruebas conjuntas: `node --test suitability.test.mjs benchmark.test.mjs`.
 
 ## Benchmarking arquitectónico y distribución vertical
 
-[Consultar arquitectura](https://jayjayanton.github.io/atlas-quito/arquitectura.html), con acceso desde la navegación principal, las fichas de comparables y el perfil de terreno. La consulta admite etapa, proyecto, bloque, dormitorios y radio alrededor de un punto. El perfil predial puede transferir el desnivel centro–calle y la altura de entrepiso, pero no presupone una cota de planta baja.
+[Consultar arquitectura](https://jayjayanton.github.io/atlas-quito/arquitectura.html), con acceso desde la navegación principal, las fichas de comparables y el perfil de terreno. La consulta admite etapa, proyecto, bloque, dormitorios y radio alrededor de un punto, además de filtros por planta baja, pisos superiores, niveles inferiores, sin nivel publicado y piso específico. Los conteos corresponden a anuncios en el alcance seleccionado, no unidades físicas o ventas; los anuncios sin nivel aparecen en el detalle y CSV, no en la distribución por piso. El filtro documental no altera el escenario de diseño. El perfil predial puede transferir el desnivel centro–calle y la altura de entrepiso, pero no presupone una cota de planta baja.
 
 La tabla por nivel conserva las superficies anunciadas, la suma **parcial** de anuncios, medianas de área cubierta, exterior y precios por m² anunciado o por m² de construcción (denominadores distintos). Cuando falta superficie cubierta, la diferencia de área anunciada y exterior es un proxy identificado, no metraje certificado. Un anuncio tampoco acredita una cota respecto de la calle, disponibilidad vigente ni precio de cierre.
 

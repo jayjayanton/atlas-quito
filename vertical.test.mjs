@@ -10,3 +10,20 @@ test('source and bedroom cohort define separate series; no pooling sales proxies
 test('scenario uses same-level data then cohort estimates; street and terrain reference separate',()=>{const e=estimateLevel({floor:2,sampled:{coveredMedian:100,outdoorMedian:20,priceTotalMedian:2500},cohort:{coveredMedian:70,outdoorMedian:10,priceTotalMedian:2000},unitsPerLevel:4,groundOffset:1,terrainOffset:3,levelHeight:3,monthlyPct:5,growthPct:10,horizon:12,priceAreaBasis:"total"});assert.equal(e.coveredLevel,400);assert.equal(e.outdoorLevel,80);assert.equal(e.totalLevel,480);assert.equal(e.streetRelative,7);assert.equal(e.terrainRelative,4);assert.equal(e.units30,.2);assert.ok(Math.abs(e.futurePriceM2-2750)<1e-8);assert.equal(e.coveredBasis,'floor_sample');assert.equal(e.unitAsk,300000)});
 test('manual overrides take precedence, missing evidence stays null, zero exterior valid',()=>{const e=estimateLevel({floor:-1,cohort:cohortStats([]),unitsPerLevel:3,manualCovered:60,manualOutdoor:0,manualPrice:1500,monthlyPct:0});assert.equal(e.coveredLevel,180);assert.equal(e.outdoorLevel,0);assert.equal(e.streetRelative,null);assert.equal(e.terrainRelative,null);assert.equal(e.units30,0);assert.equal(e.priceBasis,'manual');const x=estimateLevel({floor:2,unitsPerLevel:3});assert.equal(x.coveredLevel,null);assert.equal(x.monthlyPct,null);assert.equal(x.unitAsk,null)});
 test('project-wide sales percentage over assumed elapsed months is a scenario only',()=>{assert.equal(projectRate(60,12),5);assert.equal(projectRate(null,12),null);assert.equal(projectRate(60,0),null)});
+
+test('floor selector separates ground, upper, below and unreported; exact levels preserve zero',async()=>{
+ const {floorFilterSummary,matchesFloor,floorNumber}=await import('./vertical-model.mjs');
+ const units=[{floor:'Planta baja'},{floor:'0'},{floor:'2'},{floor:'8'},{floor:'-1'},{floor:null},{floor:'desconocido'}];
+ const {counts,levels}=floorFilterSummary(units);
+ assert.deepEqual(counts,{all:7,ground:2,upper:2,below:1,unknown:2});
+ assert.deepEqual(levels,[[-1,1],[0,2],[2,1],[8,1]]);
+ const select=filter=>units.filter(u=>matchesFloor(floorNumber(u),filter));
+ assert.equal(select('ground').length,2);
+ assert.equal(select('upper').length,2);
+ assert.equal(select('below').length,1);
+ assert.equal(select('unknown').length,2);
+ assert.equal(select('floor:0').length,2);
+ assert.equal(select('floor:8').length,1);
+ assert.equal(select('floor:1').length,0);
+ assert.equal(select('nonsense').length,0);
+});
